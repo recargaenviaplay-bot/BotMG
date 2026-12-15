@@ -1,4 +1,4 @@
-const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(/\/+$/, '')
+const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(/\\/+$/, '')
 const API_KEY = process.env.BOTMG_WAHA_API_KEY || ''
 const SESSION = process.env.BOTMG_WAHA_SESSION || 'botmg'
 const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
@@ -29,7 +29,9 @@ async function waha(path, method = 'GET', body) {
 
 export default async function handler(req, res) {
   const origin = req.headers.origin
-  if (origin !== ALLOWED_ORIGIN) {
+  // Same-origin GET requests may omit the Origin header. Reject only an explicitly
+  // supplied, different origin; the private access code remains mandatory below.
+  if (origin && origin !== ALLOWED_ORIGIN) {
     return res.status(403).json({ error: 'Origem não autorizada.' })
   }
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
