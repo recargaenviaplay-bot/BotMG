@@ -4,7 +4,7 @@ import {
   ChevronRight, Command, FileText,
   LayoutDashboard, MessageCircle, MoreHorizontal, Plus, Search,
   Settings, Workflow,
-  X, CheckCircle2, AlertCircle, Link2, ShieldCheck, Moon, Sun,
+  X, CheckCircle2, AlertCircle, ShieldCheck, Moon, Sun,
   Users, Blocks, SlidersHorizontal, QrCode, Trash2, PanelLeftClose, PanelLeftOpen, UploadCloud
 } from 'lucide-react'
 import './App.css'
