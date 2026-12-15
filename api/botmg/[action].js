@@ -248,6 +248,29 @@ export default async function handler(req, res) {
       return res.status(200).json(data)
     }
 
+    if (action === 'groups' && req.method === 'GET') {
+      if (!BASE_URL || !WAHA_API_KEY) {
+        return res.status(503).json({ error: 'Conecte o WhatsApp BOTMG para carregar os grupos.' })
+      }
+      const url = `${BASE_URL}/api/${encodeURIComponent(WAHA_SESSION)}/groups?session=${encodeURIComponent(WAHA_SESSION)}`
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { 'X-Api-Key': WAHA_API_KEY, Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
+        signal: AbortSignal.timeout(20000),
+      })
+      const body = await response.text()
+      let groups
+      try { groups = body ? JSON.parse(body) : [] } catch { groups = [] }
+      if (!response.ok) {
+        return res.status(response.status).json({ error: 'Não foi possível consultar os grupos no WhatsApp.' })
+      }
+      const normalized = (Array.isArray(groups) ? groups : [])
+        .map(group => ({ id: String(group.JID || group.id || ''), name: String(group.Name || group.name || '').trim() }))
+        .filter(group => group.id.endsWith('@g.us'))
+        .sort((a,b) => a.name.localeCompare(b.name, 'pt-BR'))
+      return res.status(200).json({ groups: normalized })
+    }
+
     if (action === 'sync' && req.method === 'POST') {
       const data = await rpc('botmg_admin_sync', {
         p_code: ACCESS_CODE,
