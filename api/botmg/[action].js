@@ -64,6 +64,47 @@ async function sendWhatsAppText(chatId, text, replyTo) {
   return data
 }
 
+async function sendWhatsAppImage(chatId, imageData, caption, replyTo) {
+  let file
+  const dataUrl = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(imageData || '')
+  if (dataUrl) {
+    const mime = dataUrl[1]
+    const ext = mime.split('/')[1].replace('jpeg','jpg')
+    file = { mimetype: mime, filename: `botmg.${ext}`, data: dataUrl[2].replace(/\s/g,'') }
+  } else if (/^https:\/\//i.test(imageData || '')) {
+    file = { mimetype: 'image/jpeg', filename: 'botmg.jpg', url: imageData }
+  } else {
+    throw new Error('A imagem do modelo não está em um formato válido.')
+  }
+
+  const response = await fetch(`${BASE_URL}/api/sendImage`, {
+    method: 'POST',
+    headers: {
+      'X-Api-Key': WAHA_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    },
+    body: JSON.stringify({
+      session: WAHA_SESSION,
+      chatId,
+      file,
+      caption: caption || '',
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+    signal: AbortSignal.timeout(25000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WAHA.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WAHA respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
 export default async function handler(req, res) {
   const origin = req.headers.origin
   if (origin && origin !== ALLOWED_ORIGIN) {
@@ -94,17 +135,19 @@ export default async function handler(req, res) {
         p_event: event,
       })
       const reply = result?.reply
-      if (reply?.chatId && reply?.text) {
+      if (reply?.chatId && (reply?.text || reply?.imageData)) {
         const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
         if (!BASE_URL || !WAHA_API_KEY) {
           return res.status(503).json({ accepted: true, stored: true, error: 'Envio WhatsApp não configurado.' })
         }
-        const sent = await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
+        const sent = reply.imageData
+          ? await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', reply.messageId)
+          : await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
         await rpc('botmg_log_outgoing', {
           p_code: ACCESS_CODE,
           p_chat_id: reply.chatId,
-          p_body: reply.text,
+          p_body: reply.text || '[Imagem enviada]',
           p_waha_response: sent,
           p_is_automatic: true,
         })
