@@ -83,7 +83,13 @@ function App() {
         setWaQr(null)
       }
     } catch (error) {
-      setWaError(error instanceof Error ? error.message : 'Falha ao consultar a conexão.')
+      const message = error instanceof Error ? error.message : 'Falha ao consultar a conexão.'
+      setWaError(message)
+      if (message.includes('Código de acesso')) {
+        setWaUnlocked(false)
+        sessionStorage.removeItem('botmg-wa-access')
+        setWaAccessCode('')
+      }
     }
   }
   useEffect(() => {
