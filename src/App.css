@@ -377,3 +377,25 @@
 
 .map-block.popup-open{z-index:40}
 .toolbar-right .block-picker-menu{z-index:80}
+
+
+/* BOTMG Typebot: real scaled canvas surface, free panning and expanded editing */
+.flow-canvas{touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;cursor:grab;user-select:none}
+.flow-canvas:active{cursor:grabbing}
+.flow-canvas-inner{position:relative;min-width:0!important;min-height:0!important;flex:none}
+.flow-canvas-world{position:absolute;left:0;top:0;transform-origin:top left;will-change:transform}
+.map-block{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.map-block.is-dragging{cursor:grabbing;z-index:100;box-shadow:0 16px 36px rgba(35,25,75,.22)}
+.map-start-badge{white-space:nowrap;font-size:6px;letter-spacing:.03em}
+.typebot-toolbar{min-width:0}
+.toolbar-right{flex-wrap:wrap;justify-content:flex-end}
+.typebot-page.canvas-expanded{position:fixed!important;inset:8px!important;z-index:10000!important;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0!important;padding:8px!important;background:#fff!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;border-radius:12px;box-shadow:0 12px 60px rgba(20,18,40,.25)}
+.typebot-page.canvas-expanded .typebot-head{flex:0 0 auto;margin:0 0 6px!important}
+.typebot-page.canvas-expanded .typebot-toolbar{flex:0 0 auto;min-height:46px}
+.typebot-page.canvas-expanded .typebot-workspace{flex:1 1 auto;min-height:0!important;grid-template-columns:minmax(0,1fr)!important}
+.typebot-page.canvas-expanded .flow-manager,.typebot-page.canvas-expanded .block-inspector{display:none!important}
+.typebot-page.canvas-expanded .flow-canvas-wrap{min-width:0;min-height:0}
+.typebot-page.canvas-expanded .flow-canvas{min-height:0;height:100%;cursor:grab}
+.typebot-page.canvas-expanded .canvas-instructions{position:sticky;bottom:8px}
+@media(max-width:1100px){.canvas-hint{display:none}.typebot-toolbar{gap:8px}.flow-title-input input{width:130px}}
+@media(max-width:760px){.typebot-page.canvas-expanded{inset:0!important;padding:5px!important}.typebot-page.canvas-expanded .typebot-toolbar{height:auto;align-items:flex-start;flex-wrap:wrap}.typebot-page.canvas-expanded .toolbar-right{justify-content:flex-start}.typebot-page.canvas-expanded .typebot-head-actions{flex-wrap:wrap}}
