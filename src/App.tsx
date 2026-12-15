@@ -203,10 +203,17 @@ const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'
 function TypebotBuilder({notify,templates,accessCode}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string}) {
  const defaultBlocks:FlowBlock[]=[
   {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?'},
-  {id:2,type:'Menu / Lista',x:520,y:100,title:'Menu principal',body:'Consultar planos\nFalar com suporte\nConhecer ofertas'}
+  {id:2,type:'Menu / Lista',x:520,y:100,title:'Menu principal',body:'Consultar planos\nFalar com suporte\nConhecer ofertas',options:[
+   {id:'opt-0',label:'Consultar planos',action:'block',targetBlockId:3},
+   {id:'opt-1',label:'Falar com suporte',action:'block',targetBlockId:4},
+   {id:'opt-2',label:'Conhecer ofertas',action:'block',targetBlockId:5}
+  ]},
+  {id:3,type:'Mensagem',x:900,y:40,title:'Consultar planos',body:'Claro! Para consultar planos e valores atualizados, envie sua dúvida por aqui.'},
+  {id:4,type:'Mensagem',x:900,y:260,title:'Falar com suporte',body:'Vamos ajudar você. Descreva sua dúvida ou problema nesta conversa.'},
+  {id:5,type:'Mensagem',x:900,y:480,title:'Conhecer ofertas',body:'As ofertas serão apresentadas por aqui assim que forem cadastradas.'}
  ]
  const [blocks,setBlocks]=useState<FlowBlock[]>(()=>{try{const v=localStorage.getItem('botmg-typebot-blocks');return v?JSON.parse(v) as FlowBlock[]:defaultBlocks}catch{return defaultBlocks}})
- const [connections,setConnections]=useState<{from:number;to:number}[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-typebot-connections')||'[]') as {from:number;to:number}[]}catch{return []}})
+ const [connections,setConnections]=useState<{from:number;to:number}[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-typebot-connections')||'[{\"from\":1,\"to\":2}]') as {from:number;to:number}[]}catch{return [{from:1,to:2}]}})
  const [selected,setSelected]=useState<number>(1)
  const [dragType,setDragType]=useState<BlockType|null>(null)
  const [dragging,setDragging]=useState<{id:number;dx:number;dy:number}|null>(null)
@@ -273,12 +280,12 @@ function TypebotBuilder({notify,templates,accessCode}:{notify:(s:string)=>void;t
   localStorage.setItem('botmg-typebot-title',flowTitle)
   if(accessCode){
    try{
-    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:'botmg-main-flow',name:flowTitle,description:'',flow_data:{blocks,connections},status:'draft'}})})
+    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:'botmg-main-flow',name:flowTitle,description:'',flow_data:{blocks,connections},status:'active'}})})
     const data=await response.json() as {error?:string}
     if(!response.ok)throw new Error(data.error||'Não foi possível sincronizar o fluxo com o servidor.')
-    notify('Fluxo salvo e sincronizado com o servidor BOTMG.')
+    notify('Fluxo publicado e ativo no servidor BOTMG.')
    }catch(error){notify(error instanceof Error?error.message:'Falha ao sincronizar o fluxo.')}
-  }else{notify('Fluxo salvo neste navegador. Acesse o WhatsApp para liberar a sincronização no servidor.')}
+  }else{notify('Fluxo salvo localmente. Acesse o WhatsApp para liberar a publicação no servidor.')}
   setSaved(true)
  }
  const startTest=()=>{const start=blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
@@ -309,7 +316,7 @@ function TypebotBuilder({notify,templates,accessCode}:{notify:(s:string)=>void;t
  const canvasSize={width:Math.max(1800,...blocks.map(b=>b.x+420)),height:Math.max(1200,...blocks.map(b=>b.y+320))}
  const testBlock=blocks.find(b=>b.id===testBlockId)
  return <section className="page-content typebot-page">
-  <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn primary" onClick={saveFlow}>▣ Salvar fluxo</button></div></div>
+  <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn primary" onClick={saveFlow}>▣ Publicar fluxo</button></div></div>
   <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Configure o destino de cada opção</span><button className="btn outline small" onClick={goToStart}>⌂ Início do fluxo</button><button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(40,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(150,v+10))}>+</button><button className="zoom-btn" onClick={()=>setShowPalette(v=>!v)} title="Mostrar/ocultar funções"><Blocks size={15}/></button></div></div>
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden':'')}>
    {showPalette&&<aside className="block-palette"><div className="palette-heading"><div><b>Blocos e comandos</b><small>Arraste para o mapa</small></div><button className="icon-btn" onClick={()=>setShowPalette(false)}><X size={16}/></button></div><div className="palette-search"><Search size={14}/><span>Funções disponíveis</span></div><div className="palette-list">{blockTypes.map(type=><button key={type} draggable onDragStart={e=>{e.dataTransfer.setData('text/plain',type);setDragType(type)}} onDragEnd={()=>setDragType(null)} onClick={()=>addBlock(type)} className="palette-item"><span className="palette-symbol">{blockIcons[type]}</span><span>{type}</span><Plus size={13}/></button>)}</div><div className="palette-foot">Arraste ou clique para adicionar. Conecte os blocos pelos pontos.</div></aside>}
