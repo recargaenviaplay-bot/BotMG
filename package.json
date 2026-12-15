@@ -1,1 +1,26 @@
-ewogICJuYW1lIjogImJvdG1nIiwKICAicHJpdmF0ZSI6IHRydWUsCiAgInZlcnNpb24iOiAiMC4wLjAiLAogICJ0eXBlIjogIm1vZHVsZSIsCiAgInNjcmlwdHMiOiB7CiAgICAiZGV2IjogInZpdGUiLAogICAgImJ1aWxkIjogInRzYyAtYiAmJiB2aXRlIGJ1aWxkIiwKICAgICJsaW50IjogIm94bGludCIsCiAgICAicHJldmlldyI6ICJ2aXRlIHByZXZpZXciCiAgfSwKICAiZGVwZW5kZW5jaWVzIjogewogICAgImx1Y2lkZS1yZWFjdCI6ICJeMS45MS4wIiwKICAgICJyZWFjdCI6ICJeMTkuMy4xIiwKICAgICJyZWFjdC1kb20iOiAiXjE5LjMuMSIKICB9LAogICJkZXZEZXBlbmRlbmNpZXMiOiB7CiAgICAiQHR5cGVzL25vZGUiOiAiXjI2LjYuMTIiLAogICAgIkB0eXBlcy9yZWFjdCI6ICJeMTkuMy4zIiwKICAgICJAdHlwZXMvcmVhY3QtZG9tIjogIl4xOS4zLjAiLAogICAgIkB2aXRlanMvcGx1Z2luLXJlYWN0IjogIl42LjMuMSIsCiAgICAib3hsaW50IjogIl4xLjk3LjAiLAogICAgInR5cGVzY3JpcHQiOiAifjcuMC4yIiwKICAgICJ2aXRlIjogIl44LjQuMyIKICB9Cn0K
+{
+  "name": "botmg",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}
