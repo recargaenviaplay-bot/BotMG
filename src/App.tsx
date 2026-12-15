@@ -289,7 +289,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   setSelected(id);setBlockPicker(null);markChanged()
  }
  const setAsStart=(id:number)=>{setBlocks(v=>v.map(b=>({...b,isStart:b.id===id})));setSelected(id);markChanged();notify('Bloco definido como início do fluxo.')}
- const renderBlockPicker=(sourceId?:number,optionIndex?:number)=><div className="block-picker-menu"><div className="block-picker-title">Adicionar bloco ou comando</div><div className="block-picker-grid">{blockTypes.map(type=><button key={type} onClick={()=>sourceId===undefined?addBlock(type):addBlockFrom(sourceId,type,optionIndex)}><span>{blockIcons[type]}</span>{type}</button>)}</div></div>
+ const renderBlockPicker=(sourceId?:number,optionIndex?:number)=><div className="block-picker-menu"><div className="block-picker-title">Adicionar bloco ou comando</div><div className="block-picker-grid">{blockTypes.map(type=><button key={type} onClick={e=>{e.stopPropagation();if(sourceId===undefined)addBlock(type);else addBlockFrom(sourceId,type,optionIndex)}}><span>{blockIcons[type]}</span>{type}</button>)}</div></div>
  const applyTemplate=(templateId:string)=>{const t=templates.find(item=>item.id===templateId);if(t&&current)update({templateId,body:t.caption||t.name,title:t.name})}
  const remove=()=>{if(!current)return;setBlocks(v=>v.filter(b=>b.id!==selected));setConnections(v=>v.filter(c=>c.from!==selected&&c.to!==selected));setSelected(0);markChanged()}
  const startBlockDrag=(e:import("react").PointerEvent<HTMLDivElement>,b:FlowBlock)=>{
