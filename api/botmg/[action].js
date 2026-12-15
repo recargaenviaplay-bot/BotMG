@@ -65,6 +65,22 @@ async function sendWhatsAppText(chatId, text, replyTo) {
   return data
 }
 
+async function getWhatsAppContactSaved(chatId) {
+  try {
+    const query = new URLSearchParams({ contactId: chatId, session: WAHA_SESSION })
+    const response = await fetch(`${BASE_URL}/api/contacts?${query.toString()}`, {
+      method: 'GET',
+      headers: { 'X-Api-Key': WAHA_API_KEY, Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return null
+    const contact = await response.json()
+    return typeof contact?.isMyContact === 'boolean' ? contact.isMyContact : null
+  } catch {
+    return null
+  }
+}
+
 async function sendWhatsAppList(chatId, message, replyTo) {
   const response = await fetch(`${BASE_URL}/api/sendList`, {
     method: 'POST',
@@ -159,9 +175,14 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Webhook não autorizado.' })
       }
       const event = req.body || {}
+      const chatId = event?.payload?.from || event?.payload?.chatId || ''
+      const isGroup = String(chatId).endsWith('@g.us')
+      const contactSaved = chatId && !isGroup && BASE_URL && WAHA_API_KEY
+        ? await getWhatsAppContactSaved(chatId)
+        : null
       const result = await rpc('botmg_process_waha_event', {
         p_code: ACCESS_CODE,
-        p_event: event,
+        p_event: { ...event, botmg_contact_is_saved: contactSaved },
       })
       const reply = result?.reply
       if (reply?.chatId && (reply?.list || reply?.text || reply?.imageData)) {
