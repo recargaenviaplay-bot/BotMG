@@ -2,6 +2,7 @@ const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(new RegExp('/+$
 const WAHA_API_KEY = process.env.BOTMG_WAHA_API_KEY || ''
 const WAHA_SESSION = process.env.BOTMG_WAHA_SESSION || 'botmg'
 const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
+const WEBHOOK_SECRET = process.env.BOTMG_WAHA_WEBHOOK_SECRET || ACCESS_CODE
 const SUPABASE_URL = (process.env.VITE_BOTMG_SUPABASE_URL || '').replace(new RegExp('/+$'), '')
 const SUPABASE_ANON_KEY = process.env.VITE_BOTMG_SUPABASE_ANON_KEY || ''
 const ALLOWED_ORIGIN = 'https://botmg.vercel.app'
@@ -154,7 +155,7 @@ export default async function handler(req, res) {
   const action = req.query.action
   try {
     if (action === 'webhook' && req.method === 'POST') {
-      if (!sameSecret(req.headers['x-botmg-webhook'], ACCESS_CODE)) {
+      if (!sameSecret(req.headers['x-botmg-webhook'], WEBHOOK_SECRET)) {
         return res.status(401).json({ error: 'Webhook não autorizado.' })
       }
       const event = req.body || {}
