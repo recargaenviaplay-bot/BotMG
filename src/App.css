@@ -411,3 +411,15 @@
 .block-inspector::-webkit-scrollbar-track{background:transparent}
 :root[data-theme="dark"] .block-inspector>.inspector-heading{background:#222233}
 @media(max-width:760px){.block-inspector{max-height:65vh;overflow-y:auto}}
+
+
+/* Painel Editar bloco: limita a altura à área disponível e cria rolagem real */
+.typebot-workspace{grid-template-rows:minmax(0,1fr)!important;min-height:0!important}
+.block-inspector{display:block!important;box-sizing:border-box!important;min-height:0!important;height:100%!important;max-height:100%!important;overflow-y:scroll!important;overflow-x:hidden!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable!important;align-self:stretch!important}
+.block-inspector>.inspector-heading{position:sticky!important;top:0!important;z-index:10!important;background:var(--surface,#fff)!important}
+.block-inspector>.inspector-block-title,.block-inspector>.field-label,.block-inspector>.inspector-options,.block-inspector>.inspector-meta,.block-inspector>.btn{box-sizing:border-box!important}
+.block-inspector .option-config{display:flow-root;min-width:0}
+.block-inspector::-webkit-scrollbar{width:10px!important;display:block!important}
+.block-inspector::-webkit-scrollbar-thumb{background:#8f86a8!important;border:2px solid transparent!important;background-clip:padding-box!important;border-radius:10px!important}
+.block-inspector::-webkit-scrollbar-track{background:rgba(145,135,170,.12)!important}
+@media(max-width:760px){.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-rows:auto auto minmax(420px,1fr) minmax(260px,55vh)!important}.block-inspector{height:auto!important;max-height:55vh!important;overflow-y:scroll!important}}
