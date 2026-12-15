@@ -423,3 +423,14 @@
 .block-inspector::-webkit-scrollbar-thumb{background:#8f86a8!important;border:2px solid transparent!important;background-clip:padding-box!important;border-radius:10px!important}
 .block-inspector::-webkit-scrollbar-track{background:rgba(145,135,170,.12)!important}
 @media(max-width:760px){.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-rows:auto auto minmax(420px,1fr) minmax(260px,55vh)!important}.block-inspector{height:auto!important;max-height:55vh!important;overflow-y:scroll!important}}
+
+
+/* Inspector aparece somente quando um bloco está selecionado */
+.typebot-workspace.inspector-closed{grid-template-columns:190px minmax(0,1fr)!important}
+.typebot-workspace.inspector-open{grid-template-columns:190px minmax(0,1fr) 260px!important}
+.block-inspector{display:flex!important;flex-direction:column!important;box-sizing:border-box!important;min-height:0!important;height:100%!important;max-height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable!important;align-self:stretch!important}
+.block-inspector>.inspector-heading{display:flex!important;flex:0 0 auto!important;min-height:48px;color:var(--text,#eeeaf8)!important}
+.block-inspector>.inspector-heading b{display:block!important;color:var(--text,#eeeaf8)!important;font-size:10px!important;visibility:visible!important;opacity:1!important}
+.block-inspector>.inspector-heading small{color:var(--muted,#aaa5c0)!important}
+@media(max-width:1100px){.typebot-workspace.inspector-open{grid-template-columns:155px minmax(0,1fr) 225px!important}.typebot-workspace.inspector-closed{grid-template-columns:155px minmax(0,1fr)!important}}
+@media(max-width:760px){.typebot-workspace.inspector-open{grid-template-columns:1fr!important;grid-template-rows:auto auto minmax(420px,1fr) minmax(260px,55vh)!important}.typebot-workspace.inspector-closed{grid-template-columns:1fr!important;grid-template-rows:auto auto minmax(420px,1fr)!important}.block-inspector{height:auto!important;max-height:55vh!important;overflow-y:auto!important}}
