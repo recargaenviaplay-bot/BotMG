@@ -64,6 +64,34 @@ async function sendWhatsAppText(chatId, text, replyTo) {
   return data
 }
 
+async function sendWhatsAppList(chatId, message, replyTo) {
+  const response = await fetch(`${BASE_URL}/api/sendList`, {
+    method: 'POST',
+    headers: {
+      'X-Api-Key': WAHA_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    },
+    body: JSON.stringify({
+      session: WAHA_SESSION,
+      chatId,
+      message,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+    signal: AbortSignal.timeout(25000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WAHA.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WAHA respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
 async function sendWhatsAppImage(chatId, imageData, caption, replyTo) {
   let file
   const dataUrl = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(imageData || '')
@@ -135,23 +163,25 @@ export default async function handler(req, res) {
         p_event: event,
       })
       const reply = result?.reply
-      if (reply?.chatId && (reply?.text || reply?.imageData)) {
+      if (reply?.chatId && (reply?.list || reply?.text || reply?.imageData)) {
         const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
         if (!BASE_URL || !WAHA_API_KEY) {
           return res.status(503).json({ accepted: true, stored: true, error: 'Envio WhatsApp não configurado.' })
         }
-        const sent = reply.imageData
-          ? await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', reply.messageId)
-          : await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
+        const sent = reply.list
+          ? await sendWhatsAppList(reply.chatId, reply.list, reply.messageId)
+          : reply.imageData
+            ? await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', reply.messageId)
+            : await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
         await rpc('botmg_log_outgoing', {
           p_code: ACCESS_CODE,
           p_chat_id: reply.chatId,
-          p_body: reply.text || '[Imagem enviada]',
+          p_body: reply.text || (reply.list ? `[Lista interativa] ${(reply.list.sections || []).flatMap(section => section.rows || []).map(row => row.title).join(', ')}` : '[Imagem enviada]'),
           p_waha_response: sent,
           p_is_automatic: true,
         })
-        return res.status(200).json({ accepted: true, replied: true })
+        return res.status(200).json({ accepted: true, replied: true, interactive: Boolean(reply.list) })
       }
       return res.status(200).json({ accepted: true, replied: false, duplicate: Boolean(result?.duplicate), ignored: Boolean(result?.ignored) })
     }
