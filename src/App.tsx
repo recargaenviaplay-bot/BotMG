@@ -204,7 +204,7 @@ const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem',
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷','Teste automático':'✧','Teste GOAT':'◉','Teste P2Cine':'◉','Teste NIX':'◉'}
 function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlow:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}|null}) {
  const defaultBlocks:FlowBlock[]=[
-  {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui.'},
+  {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?'},
   {id:2,type:'Menu / Lista',x:520,y:100,title:'Iniciar atendimento',body:'Como podemos ajudar? Toque em Iniciar atendimento para ver as opções.',options:[
    {id:'teste_gratis',label:'Teste grátis',action:'block',targetBlockId:3},
    {id:'renovar_ativar',label:'Renovar ou ativar',action:'block',targetBlockId:4},
