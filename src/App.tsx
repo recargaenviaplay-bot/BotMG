@@ -283,7 +283,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   setBlocks(v=>[...v,block])
   if(optionIndex!==undefined){
    const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
-   setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts,...(source.type==='Botões'?{body:opts.map(o=>o.label).join('\\n')}:{})}:b))
+   setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts,...(source.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})}:b))
   }else setConnections(v=>[...v,{from:sourceId,to:id}])
   setSelected(id);setBlockPicker(null);markChanged()
  }
@@ -375,6 +375,13 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   setSaved(true)
  }
  const startTest=()=>{const start=blocks.find(b=>b.isStart)||blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
+ const continueTest=()=>{
+  if(!testBlock)return
+  const next=connections.find(c=>c.from===testBlock.id)
+  if(!next){setTestEnded(true);return}
+  if(testBlock.type==='Espera'){window.setTimeout(()=>setTestBlockId(next.to),(testBlock.waitSeconds??5)*1000);return}
+  setTestBlockId(next.to)
+ }
  const followOption=(option:FlowOption)=>{
   const label=option.label
   setTestLog(v=>[...v,label])
@@ -446,7 +453,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
    </aside>
   </div>
   {testing&&<div className="modal-backdrop" onClick={()=>setTesting(false)}><div className="modal flow-test-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><h3>Testar fluxo · {flowTitle}</h3><p>Simulação local das ações configuradas nos botões.</p></div><button className="icon-btn" onClick={()=>setTesting(false)}><X size={18}/></button></div>
-   <div className="flow-test-chat"><div className="flow-test-label">BOTMG · PRÉVIA</div>{testLog.map((v,i)=><div className="flow-test-user" key={i}>{v}</div>)}{testBlock&&!testEnded?<div className="flow-test-message"><b>{testBlock.title}</b><p>{testBlock.body}</p>{isChoice(testBlock)?optionsOf(testBlock).map(o=><button key={o.id} onClick={()=>followOption(o)}>{o.label}</button>):<button onClick={()=>{const next=connections.find(c=>c.from===testBlock.id);if(next){setTestBlockId(next.to)}else setTestEnded(true)}}>Continuar</button>}</div>:<div className="flow-test-ended">{testEnded?'Fim desta etapa.':'Fluxo concluído.'}</div>}</div>
+   <div className="flow-test-chat"><div className="flow-test-label">BOTMG · PRÉVIA</div>{testLog.map((v,i)=><div className="flow-test-user" key={i}>{v}</div>)}{testBlock&&!testEnded?<div className="flow-test-message"><b>{testBlock.title}</b><p>{testBlock.body}</p>{isChoice(testBlock)?optionsOf(testBlock).map(o=><button key={o.id} onClick={()=>followOption(o)}>{o.label}</button>):<button onClick={continueTest}>{testBlock.type==='Espera'?'Aguardar '+(testBlock.waitSeconds??5)+' segundos e continuar':'Continuar'}</button>}</div>:<div className="flow-test-ended">{testEnded?'Fim desta etapa.':'Fluxo concluído.'}</div>}</div>
    <div className="modal-actions"><button className="btn outline" onClick={startTest}>Reiniciar teste</button><button className="btn primary" onClick={()=>setTesting(false)}>Fechar teste</button></div>
   </div></div>}
  </section>
