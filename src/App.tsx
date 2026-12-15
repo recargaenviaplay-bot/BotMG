@@ -99,7 +99,16 @@ function App() {
     if (!backendReady || !waAccessCode) return
     const payload = {commands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}}
     fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':waAccessCode},body:JSON.stringify(payload)})
-      .catch(() => setWaError('Não foi possível sincronizar as alterações com o servidor BOTMG.'))
+      .then(async response => {
+        const data = await response.json().catch(() => ({})) as {error?:string}
+        if (!response.ok) throw new Error(data.error || 'O servidor recusou salvar as alterações.')
+        setWaError('')
+      })
+      .catch(error => {
+        const message = error instanceof Error ? error.message : 'Não foi possível sincronizar as alterações com o servidor BOTMG.'
+        setWaError(message)
+        notify(message)
+      })
   }, [commands,messageTemplates,automationSettings,backendReady,waAccessCode])
   const connected = waStatus === 'WORKING'
   const loadWhatsAppGroups = async () => {
@@ -208,7 +217,7 @@ function App() {
   const saveMessageTemplate=()=>{if(!templateName.trim()||(!templateCaption.trim()&&!templateImage)){notify('Informe um nome e uma legenda ou imagem.');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:templateName.trim(),caption:templateCaption,image:templateImage,category:''}]);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo salvo na biblioteca!')}
   const removeMessageTemplate=(id:string)=>setMessageTemplates(v=>v.filter(t=>t.id!==id))
   const resetCommandForm=()=>{setNewCmd('');setNewTitle('');setTriggerType('Palavra ou mensagem exata');setResponseTime('3 segundos');setResponseText('');setCommandImage(null);setCommandImageData('');setCommandEnabled(true);setSelectedCommandGroups([]);setGroupSearch('');setEditingCommandId(null)}
-  const addCommand=()=>{if(!newCmd.trim()||!newTitle.trim()||!responseText.trim()){notify('Preencha o nome, o gatilho e a resposta.');return}const item:BotCommand={id:editingCommandId??Date.now(),cmd:newCmd.trim().startsWith('/')?newCmd.trim():'/'+newCmd.trim(),title:newTitle.trim(),desc:responseText.trim(),status:commandEnabled,trigger:triggerType,responseTime,image:commandImageData,targetGroups:selectedCommandGroups};setCommands(v=>editingCommandId===null?[...v,item]:v.map(c=>c.id===editingCommandId?item:c));resetCommandForm();setModal(false);notify(editingCommandId===null?'Comando salvo com sucesso':'Comando atualizado com sucesso')}
+  const addCommand=()=>{if(!newCmd.trim()||!newTitle.trim()||!responseText.trim()){notify('Preencha o nome, o gatilho e a resposta.');return}const item:BotCommand={id:editingCommandId??Date.now(),cmd:(newCmd.trim().startsWith('/')||newCmd.trim().startsWith('#'))?newCmd.trim():'#'+newCmd.trim(),title:newTitle.trim(),desc:responseText.trim(),status:commandEnabled,trigger:triggerType,responseTime,image:commandImageData,targetGroups:selectedCommandGroups};setCommands(v=>editingCommandId===null?[...v,item]:v.map(c=>c.id===editingCommandId?item:c));resetCommandForm();setModal(false);notify(editingCommandId===null?'Comando salvo com sucesso':'Comando atualizado com sucesso')}
   const editCommand=(c:BotCommand)=>{setEditingCommandId(c.id);setNewCmd(c.cmd);setNewTitle(c.title);setTriggerType(c.trigger);setResponseTime(c.responseTime||'3 segundos');setResponseText(c.desc);setCommandEnabled(c.status);setSelectedCommandGroups(c.targetGroups||[]);setGroupSearch('');setCommandImageData(c.image||'');setCommandImage(null);setModal(true);setOpenCommandMenu(null)}
   const deleteCommand=(id:number|string)=>{setCommands(v=>v.filter(c=>c.id!==id));setOpenCommandMenu(null);notify('Comando apagado')}
 
