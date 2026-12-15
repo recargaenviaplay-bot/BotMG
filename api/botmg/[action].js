@@ -169,11 +169,22 @@ export default async function handler(req, res) {
         if (!BASE_URL || !WAHA_API_KEY) {
           return res.status(503).json({ accepted: true, stored: true, error: 'Envio WhatsApp não configurado.' })
         }
-        const sent = reply.list
-          ? await sendWhatsAppList(reply.chatId, reply.list, reply.messageId)
-          : reply.imageData
-            ? await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', reply.messageId)
-            : await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
+        let sent
+        let interactive = false
+        if (reply.list) {
+          try {
+            sent = await sendWhatsAppList(reply.chatId, reply.list, reply.messageId)
+            interactive = true
+          } catch {
+            const rows = (reply.list.sections || []).flatMap(section => section.rows || [])
+            const fallback = `${reply.list.description || reply.text || ''}\\n\\n${rows.map((row, index) => `${index + 1}. ${row.title}`).join('\\n')}\\n\\nResponda com o número da opção.`
+            sent = await sendWhatsAppText(reply.chatId, fallback, reply.messageId)
+          }
+        } else if (reply.imageData) {
+          sent = await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', reply.messageId)
+        } else {
+          sent = await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
+        }
         await rpc('botmg_log_outgoing', {
           p_code: ACCESS_CODE,
           p_chat_id: reply.chatId,
@@ -181,7 +192,7 @@ export default async function handler(req, res) {
           p_waha_response: sent,
           p_is_automatic: true,
         })
-        return res.status(200).json({ accepted: true, replied: true, interactive: Boolean(reply.list) })
+        return res.status(200).json({ accepted: true, replied: true, interactive })
       }
       return res.status(200).json({ accepted: true, replied: false, duplicate: Boolean(result?.duplicate), ignored: Boolean(result?.ignored) })
     }
