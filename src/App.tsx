@@ -301,7 +301,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  const zoomAtPointer=(e:React.WheelEvent<HTMLDivElement>)=>{
   if(!e.ctrlKey&&!e.metaKey)return
   e.preventDefault();const rect=e.currentTarget.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top
-  const oldScale=zoom/100;const next=Math.max(25,Math.min(200,Math.round((zoom*Math.exp(-e.deltaY*0.006))/5)*5));if(next===zoom)return
+  const next=Math.max(25,Math.min(200,Math.round((zoom*Math.exp(-e.deltaY*0.006))/5)*5));if(next===zoom)return
   const ratio=next/zoom;const left=(e.currentTarget.scrollLeft+px)*ratio-px;const top=(e.currentTarget.scrollTop+py)*ratio-py
   setZoom(next);requestAnimationFrame(()=>{if(canvasRef.current){canvasRef.current.scrollLeft=left;canvasRef.current.scrollTop=top}})
  }
@@ -407,7 +407,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden':'')}>
    <aside className="flow-manager"><div className="flow-manager-head"><b>Meus fluxos</b><button className="icon-btn" title="Criar fluxo" onClick={createFlow}><Plus size={15}/></button></div><div className="flow-manager-list">{flowList.map(flow=><button key={flow.id} className={'flow-manager-item '+(flow.id===flowId?'selected':'')} onClick={()=>switchFlow(flow.id)}><span className="flow-manager-name">{flow.name}</span><small>{flow.status==='active'?'Publicado':'Rascunho'}</small></button>)}</div><button className="flow-manager-delete" onClick={deleteFlow} disabled={flowId==='botmg-main-flow'}><Trash2 size={13}/> Apagar fluxo</button></aside>
    
-   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onWheel={zoomAtPointer} onPointerDown={startCanvasPan} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
+   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} title="No trackpad do Mac, aproxime ou afaste dois dedos para ampliar ou reduzir." onWheel={zoomAtPointer} onPointerDown={startCanvasPan} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
     <div className="flow-canvas-inner" style={{width:canvasSize.width,height:canvasSize.height,transform:'scale('+zoom/100+')',transformOrigin:'top left'}}>
      <div className="canvas-start" onClick={goToStart}>▶ INÍCIO DO FLUXO</div>
      <svg className="flow-connections" width={canvasSize.width} height={canvasSize.height}>
