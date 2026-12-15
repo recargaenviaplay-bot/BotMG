@@ -175,6 +175,8 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Webhook não autorizado.' })
       }
       const event = req.body || {}
+      // Marca o instante em que o webhook chegou; mensagens recebidas antes da reativação nunca podem ser enviadas depois.
+      const webhookReceivedAt = new Date().toISOString()
       const chatId = event?.payload?.from || event?.payload?.chatId || ''
       const isGroup = String(chatId).endsWith('@g.us')
       const contactSaved = chatId && !isGroup && BASE_URL && WAHA_API_KEY
@@ -188,6 +190,15 @@ export default async function handler(req, res) {
       if (reply?.chatId && (reply?.list || reply?.text || reply?.imageData)) {
         const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
+        // Revalida o estado no banco imediatamente antes do envio: se pausou ou reativou
+        // durante a espera, esta mensagem antiga é descartada sem entrar em fila.
+        const permission = await rpc('botmg_can_send_reply', {
+          p_code: ACCESS_CODE,
+          p_received_at: webhookReceivedAt,
+        })
+        if (!permission?.allowed) {
+          return res.status(200).json({ accepted: true, ignored: true, reason: 'bot_paused_or_message_received_before_activation' })
+        }
         if (!BASE_URL || !WAHA_API_KEY) {
           return res.status(503).json({ accepted: true, stored: true, error: 'Envio WhatsApp não configurado.' })
         }
