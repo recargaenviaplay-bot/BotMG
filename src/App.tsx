@@ -10,7 +10,7 @@ import {
 import './App.css'
 
 type Section = 'Visão geral' | 'Typebot' | 'Comandos' | 'Templates' | 'WhatsApp' | 'Configurações'
-type BotCommand = {id:number;cmd:string;title:string;desc:string;status:boolean;trigger:string;responseTime:string;image?:string}
+type BotCommand = {id:number|string;cmd:string;title:string;desc:string;status:boolean;trigger:string;responseTime:string;image?:string}
 const nav: {name: Section; icon: typeof LayoutDashboard}[] = [
   {name:'Visão geral',icon:LayoutDashboard},
   {name:'Typebot',icon:Workflow},
@@ -43,8 +43,8 @@ function App() {
   }, [theme])
   const [commands,setCommands] = useState<BotCommand[]>(()=>{try{const saved=localStorage.getItem('botmg-commands');return saved?JSON.parse(saved) as BotCommand[]:initialCommands}catch{return initialCommands}})
   useEffect(()=>{localStorage.setItem('botmg-commands',JSON.stringify(commands))},[commands])
-  const [editingCommandId,setEditingCommandId] = useState<number|null>(null)
-  const [openCommandMenu,setOpenCommandMenu] = useState<number|null>(null)
+  const [editingCommandId,setEditingCommandId] = useState<number|string|null>(null)
+  const [openCommandMenu,setOpenCommandMenu] = useState<number|string|null>(null)
   const [messageTemplates,setMessageTemplates] = useState<MessageTemplate[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-message-templates')||'[]') as MessageTemplate[]}catch{return []}})
   const [templateModal,setTemplateModal] = useState(false)
   const [templateName,setTemplateName] = useState('')
@@ -62,6 +62,34 @@ function App() {
   const [waMe,setWaMe] = useState<{id?:string;pushName?:string}|null>(null)
   const [waAccessCode,setWaAccessCode] = useState(() => sessionStorage.getItem('botmg-wa-access') || '')
   const [waUnlocked,setWaUnlocked] = useState(false)
+  const [backendReady,setBackendReady] = useState(false)
+  useEffect(() => {
+    let active = true
+    if (!waAccessCode) { setBackendReady(false); return }
+    setBackendReady(false)
+    fetch('/api/botmg/snapshot',{cache:'no-store',headers:{'X-BOTMG-Access':waAccessCode}})
+      .then(async response => {
+        const data = await response.json() as {commands?:BotCommand[];templates?:MessageTemplate[];error?:string}
+        if (!response.ok) throw new Error(data.error || 'Não foi possível carregar os dados do servidor BOTMG.')
+        if (!active) return
+        setCommands(Array.isArray(data.commands)?data.commands:[])
+        setMessageTemplates(Array.isArray(data.templates)?data.templates:[])
+        setBackendReady(true)
+        setWaError('')
+      })
+      .catch(error => {
+        if (!active) return
+        setBackendReady(false)
+        setWaError(error instanceof Error?error.message:'Falha ao conectar os dados do BOTMG.')
+      })
+    return () => { active = false }
+  }, [waAccessCode])
+  useEffect(() => {
+    if (!backendReady || !waAccessCode) return
+    const payload = {commands,templates:messageTemplates}
+    fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':waAccessCode},body:JSON.stringify(payload)})
+      .catch(() => setWaError('Não foi possível sincronizar as alterações com o servidor BOTMG.'))
+  }, [commands,messageTemplates,backendReady,waAccessCode])
   const connected = waStatus === 'WORKING'
   const refreshWhatsApp = async () => {
     try {
@@ -147,17 +175,17 @@ function App() {
     WhatsApp:'Gerencie sua conexão e os canais de atendimento.',
     Configurações:'Personalize o funcionamento do seu BOTMG.',
   }
-  const toggleCommand=(id:number)=>setCommands(v=>v.map(c=>c.id===id?{...c,status:!c.status}:c))
+  const toggleCommand=(id:number|string)=>setCommands(v=>v.map(c=>c.id===id?{...c,status:!c.status}:c))
   const saveMessageTemplate=()=>{if(!templateName.trim()||(!templateCaption.trim()&&!templateImage)){notify('Informe um nome e uma legenda ou imagem.');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:templateName.trim(),caption:templateCaption,image:templateImage,category:''}]);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo salvo na biblioteca!')}
   const removeMessageTemplate=(id:string)=>setMessageTemplates(v=>v.filter(t=>t.id!==id))
   const resetCommandForm=()=>{setNewCmd('');setNewTitle('');setTriggerType('Palavra ou mensagem exata');setResponseTime('3 segundos');setResponseText('');setCommandImage(null);setCommandImageData('');setCommandEnabled(true);setEditingCommandId(null)}
   const addCommand=()=>{if(!newCmd.trim()||!newTitle.trim()||!responseText.trim()){notify('Preencha o nome, o gatilho e a resposta.');return}const item:BotCommand={id:editingCommandId??Date.now(),cmd:newCmd.trim().startsWith('/')?newCmd.trim():'/'+newCmd.trim(),title:newTitle.trim(),desc:responseText.trim(),status:commandEnabled,trigger:triggerType,responseTime,image:commandImageData};setCommands(v=>editingCommandId===null?[...v,item]:v.map(c=>c.id===editingCommandId?item:c));resetCommandForm();setModal(false);notify(editingCommandId===null?'Comando salvo com sucesso':'Comando atualizado com sucesso')}
   const editCommand=(c:BotCommand)=>{setEditingCommandId(c.id);setNewCmd(c.cmd);setNewTitle(c.title);setTriggerType(c.trigger);setResponseTime(c.responseTime||'3 segundos');setResponseText(c.desc);setCommandEnabled(c.status);setCommandImageData(c.image||'');setCommandImage(null);setModal(true);setOpenCommandMenu(null)}
-  const deleteCommand=(id:number)=>{setCommands(v=>v.filter(c=>c.id!==id));setOpenCommandMenu(null);notify('Comando apagado')}
+  const deleteCommand=(id:number|string)=>{setCommands(v=>v.filter(c=>c.id!==id));setOpenCommandMenu(null);notify('Comando apagado')}
 
   const page = () => {
     if(active==='Visão geral') return <Dashboard setActive={setActive}/>
-    if(active==='Typebot') return <TypebotBuilder notify={notify} templates={messageTemplates}/>
+    if(active==='Typebot') return <TypebotBuilder notify={notify} templates={messageTemplates} accessCode={waAccessCode}/>
     if(active==='Comandos') return <section className="page-content commands-page"><div className="commands-toolbar"><div className="searchbox"><Search size={16}/><input placeholder="Buscar comando..." value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="muted">{commands.length} comandos</span><button className="btn primary" onClick={()=>{resetCommandForm();setModal(true)}}><Plus size={16}/> Novo comando</button></div>{commands.filter(c=>(c.cmd+c.title+c.desc).toLowerCase().includes(search.toLowerCase())).length===0?<div className="empty-state panel"><div className="empty-icon"><Command size={25}/></div><h3>Nenhum comando encontrado</h3><p>Crie um comando com nome, gatilho e resposta automática.</p></div>:<div className="command-list">{commands.filter(c=>(c.cmd+c.title+c.desc).toLowerCase().includes(search.toLowerCase())).map(c=><article className="command-item panel" key={c.id}><div className="command-item-main"><div className="command-item-name"><b>{c.title}</b><code>{c.cmd}</code></div><p>{c.desc}</p><small>Gatilho: {c.trigger} · Resposta: {c.responseTime||'Imediato'}</small></div><button className={'switch '+(c.status?'on':'')} onClick={()=>toggleCommand(c.id)} aria-label="Alternar comando"><i/></button><div className="command-menu-wrap"><button className="icon-btn" aria-label="Opções do comando" onClick={()=>setOpenCommandMenu(openCommandMenu===c.id?null:c.id)}><MoreHorizontal size={19}/></button>{openCommandMenu===c.id&&<div className="command-menu"><button onClick={()=>editCommand(c)}>Editar</button><button className="danger" onClick={()=>deleteCommand(c.id)}>Apagar</button></div>}</div></article>)}</div>}</section>
     if(active==='Templates') return <section className="page-content"><div className="commands-toolbar"><span className="muted">{messageTemplates.length} modelos</span><button className="btn primary" onClick={()=>setTemplateModal(true)}><Plus size={16}/> Novo modelo</button></div>{messageTemplates.length===0?<div className="empty-state panel"><div className="empty-icon"><FileText size={26}/></div><h3>Nenhum modelo cadastrado</h3><p>Seus modelos criados aparecerão aqui.</p></div>:<div className="saved-template-grid">{messageTemplates.map(t=><article className="saved-template-card panel" key={t.id}>{t.image?<img src={t.image} alt={t.name}/>:<div className="saved-template-no-image"><FileText size={28}/></div>}<div className="saved-template-content"><h3>{t.name}</h3><p>{t.caption||'Sem legenda'}</p><div className="saved-template-actions"><button className="text-action" onClick={()=>{setActive('Typebot');notify('Selecione este modelo no bloco Modelo de mensagem.')}}>Usar no fluxo <ArrowRight size={14}/></button><button className="icon-btn" title="Excluir modelo" onClick={()=>removeMessageTemplate(t.id)}><Trash2 size={15}/></button></div></div></article>)}</div>}</section>
     if(active==='WhatsApp') return <section className="page-content"><div className="section-head"><div><div className="eyebrow">CANAIS CONECTADOS</div><h2>Seu WhatsApp, suas regras.</h2><p>Conecte um número exclusivo para operar o BOTMG.</p></div><span className={'status-pill '+(connected?'good':'pending')}><i/>{connected?'Conectado':waStatus==='SCAN_QR_CODE'?'Aguardando leitura':waStatus==='STARTING'?'Iniciando':'Desconectado'}</span></div>{!waUnlocked?<div className="panel connection-panel" style={{maxWidth:520,padding:24}}><div className="wa-brand"><div className="wa-logo"><ShieldCheck size={25}/></div><div><b>Área protegida</b><small>Acesso ao WhatsApp BOTMG</small></div></div><p className="settings-desc">Digite o código de acesso para abrir a conexão e visualizar o QR Code.</p><label className="field-label">Código de acesso<input type="password" autoComplete="current-password" placeholder="Informe o código de acesso" value={waAccessCode} onChange={e=>setWaAccessCode(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')unlockWhatsApp()}}/></label><button className="btn primary full" onClick={unlockWhatsApp}>Acessar conexão</button>{waError&&<p className="security-note" style={{color:'#b45309'}}><AlertCircle size={15}/>{waError}</p>}</div>:<div className="whatsapp-grid"><div className="panel connection-panel"><div className="wa-brand"><div className="wa-logo"><MessageCircle size={26}/></div><div><b>WhatsApp BOTMG</b><small>Conexão independente · WAHA</small></div><span className="push-right status-dot-label"><i className={connected?'green-dot':''}/>{connected?'Online':waStatus==='SCAN_QR_CODE'?'QR disponível':'Offline'}</span></div><div className="qr-placeholder" style={{minHeight:300}}>{connected?<><div className="qr-art"><CheckCircle2 size={78} strokeWidth={1.4}/></div><b>WhatsApp conectado!</b><p>{waMe?.pushName || 'Seu número está conectado ao BOTMG.'}</p><small>{waMe?.id?.replace('@c.us','') || ''}</small></>:waQr?<><img src={waQr} alt="QR Code para conectar o WhatsApp" style={{width:240,maxWidth:'100%',height:'auto',borderRadius:12,background:'#fff',padding:10}}/><b>Escaneie com o WhatsApp</b><p>Abra o WhatsApp no celular → Aparelhos conectados → Conectar aparelho.</p></>:<><div className="qr-art"><QrCode size={86} strokeWidth={1.2}/></div><b>{waStatus==='SCAN_QR_CODE'?'Preparando QR Code...':'QR Code de conexão'}</b><p>{waStatus==='STARTING'?'O WhatsApp está iniciando. Aguarde alguns segundos.':waStatus==='FAILED'?'A sessão precisa ser reiniciada. Clique em gerar QR Code.':'Clique abaixo para iniciar a conexão e gerar seu QR Code.'}</p></>}</div>{!connected?<button className="btn primary full" onClick={startWhatsApp} disabled={waBusy}>{waBusy?'Iniciando conexão...':waStatus==='SCAN_QR_CODE'?'Atualizar QR Code':'Gerar QR Code'}</button>:<button className="btn outline full" onClick={()=>void refreshWhatsApp()}>Atualizar status</button>}{waError&&<p className="security-note" style={{color:'#b45309'}}><AlertCircle size={15}/>{waError}</p>}<p className="security-note"><ShieldCheck size={15}/> Este canal usa uma sessão exclusiva e não compartilha conexão com o Gestor Nexus.</p></div><div className="panel channel-info"><h3>Configuração do canal</h3><div className="info-row"><span>Provedor</span><b>WAHA · NOWEB</b></div><div className="info-row"><span>Sessão</span><b>BOTMG principal</b></div><div className="info-row"><span>Status</span><b>{waStatus}</b></div><div className="info-row"><span>Conta</span><b>{waMe?.id?.replace('@c.us','') || 'Aguardando pareamento'}</b></div><div className="info-callout"><AlertCircle size={17}/><span>Para conectar, mantenha esta tela aberta e escaneie o QR Code com o WhatsApp do celular. O código é renovado automaticamente enquanto aguarda.</span></div></div></div>}</section>
@@ -172,7 +200,7 @@ type FlowOption = {id:string;label:string;action:FlowAction;targetBlockId?:numbe
 type FlowBlock = {id:number;type:BlockType;x:number;y:number;title:string;body:string;templateId?:string;options?:FlowOption[]}
 const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem','Botões','Menu / Lista','Imagem','Vídeo','Áudio','Arquivo','Link','Copiar texto','Espera','Teste automático','Teste GOAT','Teste P2Cine','Teste NIX']
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷','Teste automático':'✧','Teste GOAT':'◉','Teste P2Cine':'◉','Teste NIX':'◉'}
-function TypebotBuilder({notify,templates}:{notify:(s:string)=>void;templates:MessageTemplate[]}) {
+function TypebotBuilder({notify,templates,accessCode}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string}) {
  const defaultBlocks:FlowBlock[]=[
   {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?'},
   {id:2,type:'Menu / Lista',x:520,y:100,title:'Menu principal',body:'Consultar planos\nFalar com suporte\nConhecer ofertas'}
@@ -239,11 +267,19 @@ function TypebotBuilder({notify,templates}:{notify:(s:string)=>void;templates:Me
   const el=canvasRef.current;if(!el)return
   el.scrollTo({left:Math.max(0,start.x*zoom/100-80),top:Math.max(0,start.y*zoom/100-50),behavior:'smooth'});setSelected(start.id)
  }
- const saveFlow=()=>{
+ const saveFlow=async()=>{
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(blocks))
   localStorage.setItem('botmg-typebot-connections',JSON.stringify(connections))
   localStorage.setItem('botmg-typebot-title',flowTitle)
-  setSaved(true);notify('Fluxo salvo neste navegador.')
+  if(accessCode){
+   try{
+    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:'botmg-main-flow',name:flowTitle,description:'',flow_data:{blocks,connections},status:'draft'}})})
+    const data=await response.json() as {error?:string}
+    if(!response.ok)throw new Error(data.error||'Não foi possível sincronizar o fluxo com o servidor.')
+    notify('Fluxo salvo e sincronizado com o servidor BOTMG.')
+   }catch(error){notify(error instanceof Error?error.message:'Falha ao sincronizar o fluxo.')}
+  }else{notify('Fluxo salvo neste navegador. Acesse o WhatsApp para liberar a sincronização no servidor.')}
+  setSaved(true)
  }
  const startTest=()=>{const start=blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
  const followOption=(option:FlowOption)=>{
