@@ -63,7 +63,7 @@ function App() {
   const [waAccessCode,setWaAccessCode] = useState(() => sessionStorage.getItem('botmg-wa-access') || '')
   const [waUnlocked,setWaUnlocked] = useState(false)
   const [backendReady,setBackendReady] = useState(false)
-  const [serverFlow,setServerFlow] = useState<{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}|null>(null)
+  const [serverFlows,setServerFlows] = useState<{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[]>([])
   useEffect(() => {
     let active = true
     if (!waAccessCode) { setBackendReady(false); return }
@@ -75,7 +75,7 @@ function App() {
         if (!active) return
         setCommands(Array.isArray(data.commands)?data.commands:[])
         setMessageTemplates(Array.isArray(data.templates)?data.templates:[])
-        setServerFlow(Array.isArray(data.flows)?(data.flows.find(flow=>flow.id==='botmg-main-flow')||data.flows[0]||null):null)
+        setServerFlows(Array.isArray(data.flows)?data.flows:[])
         setBackendReady(true)
         setWaError('')
       })
@@ -187,7 +187,7 @@ function App() {
 
   const page = () => {
     if(active==='Visão geral') return <Dashboard setActive={setActive}/>
-    if(active==='Typebot') return <TypebotBuilder notify={notify} templates={messageTemplates} accessCode={waAccessCode} serverFlow={serverFlow}/>
+    if(active==='Typebot') return <TypebotBuilder notify={notify} templates={messageTemplates} accessCode={waAccessCode} serverFlows={serverFlows}/>
     if(active==='Comandos') return <section className="page-content commands-page"><div className="commands-toolbar"><div className="searchbox"><Search size={16}/><input placeholder="Buscar comando..." value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="muted">{commands.length} comandos</span><button className="btn primary" onClick={()=>{resetCommandForm();setModal(true)}}><Plus size={16}/> Novo comando</button></div>{commands.filter(c=>(c.cmd+c.title+c.desc).toLowerCase().includes(search.toLowerCase())).length===0?<div className="empty-state panel"><div className="empty-icon"><Command size={25}/></div><h3>Nenhum comando encontrado</h3><p>Crie um comando com nome, gatilho e resposta automática.</p></div>:<div className="command-list">{commands.filter(c=>(c.cmd+c.title+c.desc).toLowerCase().includes(search.toLowerCase())).map(c=><article className="command-item panel" key={c.id}><div className="command-item-main"><div className="command-item-name"><b>{c.title}</b><code>{c.cmd}</code></div><p>{c.desc}</p><small>Gatilho: {c.trigger} · Resposta: {c.responseTime||'Imediato'}</small></div><button className={'switch '+(c.status?'on':'')} onClick={()=>toggleCommand(c.id)} aria-label="Alternar comando"><i/></button><div className="command-menu-wrap"><button className="icon-btn" aria-label="Opções do comando" onClick={()=>setOpenCommandMenu(openCommandMenu===c.id?null:c.id)}><MoreHorizontal size={19}/></button>{openCommandMenu===c.id&&<div className="command-menu"><button onClick={()=>editCommand(c)}>Editar</button><button className="danger" onClick={()=>deleteCommand(c.id)}>Apagar</button></div>}</div></article>)}</div>}</section>
     if(active==='Templates') return <section className="page-content"><div className="commands-toolbar"><span className="muted">{messageTemplates.length} modelos</span><button className="btn primary" onClick={()=>setTemplateModal(true)}><Plus size={16}/> Novo modelo</button></div>{messageTemplates.length===0?<div className="empty-state panel"><div className="empty-icon"><FileText size={26}/></div><h3>Nenhum modelo cadastrado</h3><p>Seus modelos criados aparecerão aqui.</p></div>:<div className="saved-template-grid">{messageTemplates.map(t=><article className="saved-template-card panel" key={t.id}>{t.image?<img src={t.image} alt={t.name}/>:<div className="saved-template-no-image"><FileText size={28}/></div>}<div className="saved-template-content"><h3>{t.name}</h3><p>{t.caption||'Sem legenda'}</p><div className="saved-template-actions"><button className="text-action" onClick={()=>{setActive('Typebot');notify('Selecione este modelo no bloco Modelo de mensagem.')}}>Usar no fluxo <ArrowRight size={14}/></button><button className="icon-btn" title="Excluir modelo" onClick={()=>removeMessageTemplate(t.id)}><Trash2 size={15}/></button></div></div></article>)}</div>}</section>
     if(active==='WhatsApp') return <section className="page-content"><div className="section-head"><div><div className="eyebrow">CANAIS CONECTADOS</div><h2>Seu WhatsApp, suas regras.</h2><p>Conecte um número exclusivo para operar o BOTMG.</p></div><span className={'status-pill '+(connected?'good':'pending')}><i/>{connected?'Conectado':waStatus==='SCAN_QR_CODE'?'Aguardando leitura':waStatus==='STARTING'?'Iniciando':'Desconectado'}</span></div>{!waUnlocked?<div className="panel connection-panel" style={{maxWidth:520,padding:24}}><div className="wa-brand"><div className="wa-logo"><ShieldCheck size={25}/></div><div><b>Área protegida</b><small>Acesso ao WhatsApp BOTMG</small></div></div><p className="settings-desc">Digite o código de acesso para abrir a conexão e visualizar o QR Code.</p><label className="field-label">Código de acesso<input type="password" autoComplete="current-password" placeholder="Informe o código de acesso" value={waAccessCode} onChange={e=>setWaAccessCode(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')unlockWhatsApp()}}/></label><button className="btn primary full" onClick={unlockWhatsApp}>Acessar conexão</button>{waError&&<p className="security-note" style={{color:'#b45309'}}><AlertCircle size={15}/>{waError}</p>}</div>:<div className="whatsapp-grid"><div className="panel connection-panel"><div className="wa-brand"><div className="wa-logo"><MessageCircle size={26}/></div><div><b>WhatsApp BOTMG</b><small>Conexão independente · WAHA</small></div><span className="push-right status-dot-label"><i className={connected?'green-dot':''}/>{connected?'Online':waStatus==='SCAN_QR_CODE'?'QR disponível':'Offline'}</span></div><div className="qr-placeholder" style={{minHeight:300}}>{connected?<><div className="qr-art"><CheckCircle2 size={78} strokeWidth={1.4}/></div><b>WhatsApp conectado!</b><p>{waMe?.pushName || 'Seu número está conectado ao BOTMG.'}</p><small>{waMe?.id?.replace('@c.us','') || ''}</small></>:waQr?<><img src={waQr} alt="QR Code para conectar o WhatsApp" style={{width:240,maxWidth:'100%',height:'auto',borderRadius:12,background:'#fff',padding:10}}/><b>Escaneie com o WhatsApp</b><p>Abra o WhatsApp no celular → Aparelhos conectados → Conectar aparelho.</p></>:<><div className="qr-art"><QrCode size={86} strokeWidth={1.2}/></div><b>{waStatus==='SCAN_QR_CODE'?'Preparando QR Code...':'QR Code de conexão'}</b><p>{waStatus==='STARTING'?'O WhatsApp está iniciando. Aguarde alguns segundos.':waStatus==='FAILED'?'A sessão precisa ser reiniciada. Clique em gerar QR Code.':'Clique abaixo para iniciar a conexão e gerar seu QR Code.'}</p></>}</div>{!connected?<button className="btn primary full" onClick={startWhatsApp} disabled={waBusy}>{waBusy?'Iniciando conexão...':waStatus==='SCAN_QR_CODE'?'Atualizar QR Code':'Gerar QR Code'}</button>:<button className="btn outline full" onClick={()=>void refreshWhatsApp()}>Atualizar status</button>}{waError&&<p className="security-note" style={{color:'#b45309'}}><AlertCircle size={15}/>{waError}</p>}<p className="security-note"><ShieldCheck size={15}/> Este canal usa uma sessão exclusiva e não compartilha conexão com o Gestor Nexus.</p></div><div className="panel channel-info"><h3>Configuração do canal</h3><div className="info-row"><span>Provedor</span><b>WAHA · NOWEB</b></div><div className="info-row"><span>Sessão</span><b>BOTMG principal</b></div><div className="info-row"><span>Status</span><b>{waStatus}</b></div><div className="info-row"><span>Conta</span><b>{waMe?.id?.replace('@c.us','') || 'Aguardando pareamento'}</b></div><div className="info-callout"><AlertCircle size={17}/><span>Para conectar, mantenha esta tela aberta e escaneie o QR Code com o WhatsApp do celular. O código é renovado automaticamente enquanto aguarda.</span></div></div></div>}</section>
@@ -202,7 +202,7 @@ type FlowOption = {id:string;label:string;action:FlowAction;targetBlockId?:numbe
 type FlowBlock = {id:number;type:BlockType;x:number;y:number;title:string;body:string;templateId?:string;options?:FlowOption[]}
 const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem','Botões','Menu / Lista','Imagem','Vídeo','Áudio','Arquivo','Link','Copiar texto','Espera','Teste automático','Teste GOAT','Teste P2Cine','Teste NIX']
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷','Teste automático':'✧','Teste GOAT':'◉','Teste P2Cine':'◉','Teste NIX':'◉'}
-function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlow:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}|null}) {
+function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlows:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[]}) {
  const defaultBlocks:FlowBlock[]=[
   {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?'},
   {id:2,type:'Menu / Lista',x:520,y:100,title:'Iniciar atendimento',body:'Como podemos ajudar? Toque em Iniciar atendimento para ver as opções.',options:[
@@ -218,6 +218,8 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
   {id:6,type:'Mensagem',x:900,y:570,title:'Suporte',body:'Você selecionou Suporte. Vamos configurar esta etapa em seguida.'},
   {id:7,type:'Mensagem',x:900,y:760,title:'Chave Pix',body:'Você selecionou Chave Pix. Vamos configurar esta etapa em seguida.'}
  ]
+ const [flowId,setFlowId]=useState('botmg-main-flow')
+ const [flowList,setFlowList]=useState(serverFlows)
  const [blocks,setBlocks]=useState<FlowBlock[]>(()=>{try{const v=localStorage.getItem('botmg-typebot-blocks');return v?JSON.parse(v) as FlowBlock[]:defaultBlocks}catch{return defaultBlocks}})
  const [connections,setConnections]=useState<{from:number;to:number}[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-typebot-connections')||'[{\"from\":1,\"to\":2}]') as {from:number;to:number}[]}catch{return [{from:1,to:2}]}})
  const [selected,setSelected]=useState<number>(1)
@@ -225,20 +227,18 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
  const [dragging,setDragging]=useState<{id:number;dx:number;dy:number}|null>(null)
  const [connecting,setConnecting]=useState<number|null>(null)
  const [showPalette,setShowPalette]=useState(true)
- const [flowTitle,setFlowTitle]=useState(()=>localStorage.getItem('botmg-typebot-title')||'Novo fluxo de atendimento')
+ const [flowTitle,setFlowTitle]=useState(()=>localStorage.getItem('botmg-typebot-title')||'Atendimento automático BOTMG')
  useEffect(()=>{
-  if(!serverFlow)return
-  const flowData=serverFlow.flow_data
-  const blocks=flowData?.blocks
-  if(!blocks || blocks.length===0)return
-  setBlocks(blocks)
-  setConnections(Array.isArray(flowData.connections)?flowData.connections:[])
-  setFlowTitle(serverFlow.name||'Fluxo de atendimento')
-  localStorage.setItem('botmg-typebot-blocks',JSON.stringify(blocks))
-  localStorage.setItem('botmg-typebot-connections',JSON.stringify(Array.isArray(flowData.connections)?flowData.connections:[]))
-  localStorage.setItem('botmg-typebot-title',serverFlow.name||'Fluxo de atendimento')
+  setFlowList(serverFlows)
+  if(!serverFlows.length)return
+  const chosen=serverFlows.find(flow=>flow.id===flowId)||serverFlows.find(flow=>flow.status==='active')||serverFlows[0]
+  if(!chosen)return
+  setFlowId(chosen.id)
+  setBlocks(Array.isArray(chosen.flow_data?.blocks)&&chosen.flow_data.blocks.length?chosen.flow_data.blocks:defaultBlocks)
+  setConnections(Array.isArray(chosen.flow_data?.connections)?chosen.flow_data.connections:[])
+  setFlowTitle(chosen.name||'Fluxo de atendimento')
   setSaved(true)
- },[serverFlow])
+ },[serverFlows])
  const [saved,setSaved]=useState(true)
  const [zoom,setZoom]=useState(100)
  const [testing,setTesting]=useState(false)
@@ -273,37 +273,58 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
   if((e.target as HTMLElement).closest('button,.connector-handle'))return
   e.preventDefault();e.stopPropagation()
   const rect=canvasRef.current?.getBoundingClientRect();if(!rect)return
-  setSelected(b.id);setDragging({id:b.id,dx:(e.clientX-rect.left)/(zoom/100)-b.x,dy:(e.clientY-rect.top)/(zoom/100)-b.y})
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+  setSelected(b.id);setDragging({id:b.id,dx:(e.clientX-rect.left+canvasRef.current!.scrollLeft)/(zoom/100)-b.x,dy:(e.clientY-rect.top+canvasRef.current!.scrollTop)/(zoom/100)-b.y})
  }
  const moveCanvas=(e:import("react").PointerEvent<HTMLDivElement>)=>{
   if(!dragging||!canvasRef.current)return
   const rect=canvasRef.current.getBoundingClientRect()
-  const x=Math.max(20,(e.clientX-rect.left)/(zoom/100)-dragging.dx)
-  const y=Math.max(20,(e.clientY-rect.top)/(zoom/100)-dragging.dy)
+  const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-dragging.dx)
+  const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-dragging.dy)
   setBlocks(v=>v.map(b=>b.id===dragging.id?{...b,x,y}:b));markChanged()
  }
  const endCanvas=()=>setDragging(null)
  const drop=(e:React.DragEvent<HTMLDivElement>)=>{
   e.preventDefault();const rect=canvasRef.current?.getBoundingClientRect();if(!rect)return
-  const x=Math.max(20,(e.clientX-rect.left)/(zoom/100)-95);const y=Math.max(20,(e.clientY-rect.top)/(zoom/100)-35)
+  const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-95);const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-35)
   if(dragType)addBlock(dragType,x,y);setDragType(null)
  }
  const connectTo=(to:number)=>{if(connecting!==null&&connecting!==to){setConnections(v=>v.some(c=>c.from===connecting&&c.to===to)?v:[...v,{from:connecting,to}]);markChanged()}setConnecting(null)}
+ const switchFlow=(nextId:string)=>{
+  if(nextId===flowId)return
+  if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e abrir outro fluxo?'))return
+  const next=flowList.find(flow=>flow.id===nextId);if(!next)return
+  setFlowId(next.id);setFlowTitle(next.name);setBlocks(Array.isArray(next.flow_data?.blocks)?next.flow_data.blocks:defaultBlocks);setConnections(Array.isArray(next.flow_data?.connections)?next.flow_data.connections:[]);setSelected(1);setSaved(true)
+ }
+ const createFlow=()=>{
+  if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e criar outro fluxo?'))return
+  const id=crypto.randomUUID();const name='Novo fluxo '+(flowList.length+1);const fresh=JSON.parse(JSON.stringify(defaultBlocks)) as FlowBlock[]
+  setFlowList(v=>[...v,{id,name,status:'draft',flow_data:{blocks:fresh,connections:[{from:1,to:2}]}}]);setFlowId(id);setFlowTitle(name);setBlocks(fresh);setConnections([{from:1,to:2}]);setSelected(1);setSaved(false);notify('Novo fluxo criado. Dê um nome e salve.')
+ }
+ const deleteFlow=async()=>{
+  if(flowId==='botmg-main-flow'){notify('O fluxo principal não pode ser apagado.');return}
+  if(!window.confirm('Apagar este fluxo e todos os seus blocos?'))return
+  if(accessCode){try{const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({deleteFlowId:flowId})});const data=await response.json() as {error?:string};if(!response.ok)throw new Error(data.error||'Não foi possível apagar o fluxo no servidor.')}catch(error){notify(error instanceof Error?error.message:'Falha ao apagar o fluxo.');return}}
+  const remaining=flowList.filter(flow=>flow.id!==flowId);setFlowList(remaining);const next=remaining.find(flow=>flow.status==='active')||remaining[0];if(next){setFlowId(next.id);setFlowTitle(next.name);setBlocks(next.flow_data.blocks||defaultBlocks);setConnections(next.flow_data.connections||[]);setSaved(true)}else{setBlocks(defaultBlocks);setConnections([{from:1,to:2}]);setFlowTitle('Atendimento automático BOTMG');setFlowId('botmg-main-flow');setSaved(false)}notify('Fluxo apagado.')
+ }
  const goToStart=()=>{
   const start=blocks.find(b=>b.id===1)||blocks[0];if(!start)return
   const el=canvasRef.current;if(!el)return
   el.scrollTo({left:Math.max(0,start.x*zoom/100-80),top:Math.max(0,start.y*zoom/100-50),behavior:'smooth'});setSelected(start.id)
  }
- const saveFlow=async()=>{
+ const saveFlow=async(publish=false)=>{
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(blocks))
   localStorage.setItem('botmg-typebot-connections',JSON.stringify(connections))
   localStorage.setItem('botmg-typebot-title',flowTitle)
   if(accessCode){
    try{
-    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:'botmg-main-flow',name:flowTitle,description:'',flow_data:{blocks,connections},status:'active'}})})
+    const currentStatus=flowList.find(flow=>flow.id===flowId)?.status||'draft'
+    const nextStatus=publish?'active':currentStatus
+    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:flowId,name:flowTitle,description:'',flow_data:{blocks,connections},status:nextStatus}})})
     const data=await response.json() as {error?:string}
     if(!response.ok)throw new Error(data.error||'Não foi possível sincronizar o fluxo com o servidor.')
-    notify('Fluxo publicado e ativo no servidor BOTMG.')
+    setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:nextStatus,flow_data:{blocks,connections}}:{...flow,status:publish?'draft':flow.status}))
+    notify(publish?'Fluxo publicado e ativo no servidor BOTMG.':'Fluxo salvo no servidor BOTMG.')
    }catch(error){notify(error instanceof Error?error.message:'Falha ao sincronizar o fluxo.')}
   }else{notify('Fluxo salvo localmente. Acesse o WhatsApp para liberar a publicação no servidor.')}
   setSaved(true)
@@ -333,14 +354,15 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
   }
   setTestEnded(true)
  }
- const canvasSize={width:Math.max(1800,...blocks.map(b=>b.x+420)),height:Math.max(1200,...blocks.map(b=>b.y+320))}
+ const canvasSize={width:Math.max(5000,...blocks.map(b=>b.x+900)),height:Math.max(4000,...blocks.map(b=>b.y+700))}
  const testBlock=blocks.find(b=>b.id===testBlockId)
  return <section className="page-content typebot-page">
-  <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn primary" onClick={saveFlow}>▣ Publicar fluxo</button></div></div>
+  <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn outline" onClick={()=>saveFlow(false)}>▣ Salvar fluxo</button><button className="btn primary" onClick={()=>saveFlow(true)}>↗ Publicar fluxo</button></div></div>
   <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Configure o destino de cada opção</span><button className="btn outline small" onClick={goToStart}>⌂ Início do fluxo</button><button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(40,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(150,v+10))}>+</button><button className="zoom-btn" onClick={()=>setShowPalette(v=>!v)} title="Mostrar/ocultar funções"><Blocks size={15}/></button></div></div>
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden':'')}>
+   <aside className="flow-manager"><div className="flow-manager-head"><b>Meus fluxos</b><button className="icon-btn" title="Criar fluxo" onClick={createFlow}><Plus size={15}/></button></div><div className="flow-manager-list">{flowList.map(flow=><button key={flow.id} className={'flow-manager-item '+(flow.id===flowId?'selected':'')} onClick={()=>switchFlow(flow.id)}><span className="flow-manager-name">{flow.name}</span><small>{flow.status==='active'?'Publicado':'Rascunho'}</small></button>)}</div><button className="flow-manager-delete" onClick={deleteFlow} disabled={flowId==='botmg-main-flow'}><Trash2 size={13}/> Apagar fluxo</button></aside>
    {showPalette&&<aside className="block-palette"><div className="palette-heading"><div><b>Blocos e comandos</b><small>Arraste para o mapa</small></div><button className="icon-btn" onClick={()=>setShowPalette(false)}><X size={16}/></button></div><div className="palette-search"><Search size={14}/><span>Funções disponíveis</span></div><div className="palette-list">{blockTypes.map(type=><button key={type} draggable onDragStart={e=>{e.dataTransfer.setData('text/plain',type);setDragType(type)}} onDragEnd={()=>setDragType(null)} onClick={()=>addBlock(type)} className="palette-item"><span className="palette-symbol">{blockIcons[type]}</span><span>{type}</span><Plus size={13}/></button>)}</div><div className="palette-foot">Arraste ou clique para adicionar. Conecte os blocos pelos pontos.</div></aside>}
-   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerLeave={endCanvas}>
+   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
     <div className="flow-canvas-inner" style={{width:canvasSize.width,height:canvasSize.height,transform:'scale('+zoom/100+')',transformOrigin:'top left'}}>
      <div className="canvas-start" onClick={goToStart}>▶ INÍCIO DO FLUXO</div>
      <svg className="flow-connections" width={canvasSize.width} height={canvasSize.height}>
