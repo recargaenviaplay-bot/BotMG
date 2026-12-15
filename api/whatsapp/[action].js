@@ -1,6 +1,7 @@
 const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(/\/+$/, '')
 const API_KEY = process.env.BOTMG_WAHA_API_KEY || ''
 const SESSION = process.env.BOTMG_WAHA_SESSION || 'botmg'
+const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
 const ALLOWED_ORIGIN = 'https://botmg.vercel.app'
 
 async function waha(path, method = 'GET', body) {
@@ -36,8 +37,11 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0')
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-BOTMG-Access')
     return res.status(204).end()
+  }
+  if (!ACCESS_CODE || req.headers['x-botmg-access'] !== ACCESS_CODE) {
+    return res.status(401).json({ error: 'Código de acesso inválido.' })
   }
   if (!BASE_URL || !API_KEY) {
     return res.status(503).json({ error: 'O serviço WhatsApp do BOTMG ainda não está configurado.' })
