@@ -399,3 +399,15 @@
 .typebot-page.canvas-expanded .canvas-instructions{position:sticky;bottom:8px}
 @media(max-width:1100px){.canvas-hint{display:none}.typebot-toolbar{gap:8px}.flow-title-input input{width:130px}}
 @media(max-width:760px){.typebot-page.canvas-expanded{inset:0!important;padding:5px!important}.typebot-page.canvas-expanded .typebot-toolbar{height:auto;align-items:flex-start;flex-wrap:wrap}.typebot-page.canvas-expanded .toolbar-right{justify-content:flex-start}.typebot-page.canvas-expanded .typebot-head-actions{flex-wrap:wrap}}
+
+
+/* Corrige a rolagem vertical do painel Editar bloco */
+.typebot-workspace{min-height:0}
+.block-inspector{min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;align-self:stretch;-webkit-overflow-scrolling:touch}
+.block-inspector>.inspector-heading{position:sticky;top:0;z-index:5;flex:0 0 auto;background:#fff}
+.block-inspector>.inspector-block-title,.block-inspector>.field-label,.block-inspector>.inspector-options,.block-inspector>.inspector-meta,.block-inspector>.btn{flex-shrink:0}
+.block-inspector::-webkit-scrollbar{width:7px}
+.block-inspector::-webkit-scrollbar-thumb{background:#aaa3c2;border-radius:8px}
+.block-inspector::-webkit-scrollbar-track{background:transparent}
+:root[data-theme="dark"] .block-inspector>.inspector-heading{background:#222233}
+@media(max-width:760px){.block-inspector{max-height:65vh;overflow-y:auto}}
