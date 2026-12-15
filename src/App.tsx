@@ -243,6 +243,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  },[serverFlows])
  const [saved,setSaved]=useState(true)
  const [zoom,setZoom]=useState(100)
+ const [canvasExpanded,setCanvasExpanded]=useState(false)
  const [testing,setTesting]=useState(false)
  const [testBlockId,setTestBlockId]=useState<number|null>(null)
  const [testEnded,setTestEnded]=useState(false)
@@ -300,9 +301,10 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   setSelected(b.id);setDragging({id:b.id,dx:(e.clientX-rect.left+canvasRef.current!.scrollLeft)/(zoom/100)-b.x,dy:(e.clientY-rect.top+canvasRef.current!.scrollTop)/(zoom/100)-b.y})
  }
  const zoomAtPointer=(e:React.WheelEvent<HTMLDivElement>)=>{
+  // macOS trackpad pinch is delivered as a wheel event with ctrlKey; ordinary two-finger scrolling pans naturally.
   if(!e.ctrlKey&&!e.metaKey)return
   e.preventDefault();const rect=e.currentTarget.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top
-  const next=Math.max(25,Math.min(200,Math.round((zoom*Math.exp(-e.deltaY*0.006))/5)*5));if(next===zoom)return
+  const next=Math.max(25,Math.min(250,Math.round((zoom*Math.exp(-e.deltaY*0.0045))/5)*5));if(next===zoom)return
   const ratio=next/zoom;const left=(e.currentTarget.scrollLeft+px)*ratio-px;const top=(e.currentTarget.scrollTop+py)*ratio-py
   setZoom(next);requestAnimationFrame(()=>{if(canvasRef.current){canvasRef.current.scrollLeft=left;canvasRef.current.scrollTop=top}})
  }
@@ -345,16 +347,16 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   const remaining=flowList.filter(flow=>flow.id!==flowId);setFlowList(remaining);const next=remaining.find(flow=>flow.status==='active')||remaining[0];if(next){setFlowId(next.id);setFlowTitle(next.name);setBlocks(next.flow_data.blocks||defaultBlocks);setConnections(next.flow_data.connections||[]);setSaved(true)}else{setBlocks(defaultBlocks);setConnections([{from:1,to:2}]);setFlowTitle('Atendimento automático BOTMG');setFlowId('botmg-main-flow');setSaved(false)}notify('Fluxo apagado.')
  }
  const goToStart=()=>{
-  const start=blocks.find(b=>b.id===1)||blocks[0];if(!start)return
+  const start=blocks.find(b=>b.isStart)||blocks[0];if(!start)return
   const el=canvasRef.current;if(!el)return
   el.scrollTo({left:Math.max(0,start.x*zoom/100-(el.clientWidth-190)/2),top:Math.max(0,start.y*zoom/100-(el.clientHeight-110)/2),behavior:'smooth'});setSelected(start.id)
  }
  const fitMap=()=>{
   const el=canvasRef.current;if(!el||!blocks.length)return
   const minX=Math.min(...blocks.map(b=>b.x)),minY=Math.min(...blocks.map(b=>b.y))
-  const maxX=Math.max(...blocks.map(b=>b.x+220)),maxY=Math.max(...blocks.map(b=>b.y+Math.max(150,110+optionsOf(b).length*22)))
-  const width=Math.max(220,maxX-minX),height=Math.max(150,maxY-minY)
-  const scale=Math.max(.2,Math.min(1.25,(el.clientWidth-100)/width,(el.clientHeight-100)/height))
+  const maxX=Math.max(...blocks.map(b=>b.x+250)),maxY=Math.max(...blocks.map(b=>b.y+Math.max(170,120+optionsOf(b).length*24)))
+  const width=Math.max(250,maxX-minX),height=Math.max(170,maxY-minY)
+  const scale=Math.max(.25,Math.min(1.5,(el.clientWidth-100)/width,(el.clientHeight-100)/height))
   setZoom(Math.round(scale*100))
   requestAnimationFrame(()=>el.scrollTo({left:Math.max(0,minX*scale-(el.clientWidth-width*scale)/2),top:Math.max(0,minY*scale-(el.clientHeight-height*scale)/2),behavior:'smooth'}))
  }
@@ -409,14 +411,14 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  }
  const canvasSize={width:Math.max(5000,...blocks.map(b=>b.x+900)),height:Math.max(4000,...blocks.map(b=>b.y+700))}
  const testBlock=blocks.find(b=>b.id===testBlockId)
- return <section className="page-content typebot-page">
+ return <section className={'page-content typebot-page '+(canvasExpanded?'canvas-expanded':'')}>
   <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn outline" onClick={()=>saveFlow(false)}>▣ Salvar fluxo</button><button className="btn primary" onClick={()=>saveFlow(true)}>↗ Publicar fluxo</button></div></div>
-  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Pinça no trackpad para zoom · arraste para mover</span><button className="btn outline small" onClick={goToStart}>⌂ Início</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="btn outline small add-new-trigger" onClick={()=>setShowPalette(v=>!v)}>＋ Adicionar novo</button>{showPalette&&renderBlockPicker()}<button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(25,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(200,v+10))}>+</button></div></div>
+  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Pinça no trackpad para zoom · arraste para mover</span><button className="btn outline small" onClick={goToStart}>⌂ Mensagem inicial</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="btn outline small" onClick={()=>setCanvasExpanded(v=>!v)}>{canvasExpanded?'↙ Recolher tela':'⛶ Expandir tela'}</button><button className="btn outline small add-new-trigger" onClick={()=>setShowPalette(v=>!v)}>＋ Adicionar novo</button>{showPalette&&renderBlockPicker()}<button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(25,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(200,v+10))}>+</button></div></div>
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden':'')}>
    <aside className="flow-manager"><div className="flow-manager-head"><b>Meus fluxos</b><button className="icon-btn" title="Criar fluxo" onClick={createFlow}><Plus size={15}/></button></div><div className="flow-manager-list">{flowList.map(flow=><button key={flow.id} className={'flow-manager-item '+(flow.id===flowId?'selected':'')} onClick={()=>switchFlow(flow.id)}><span className="flow-manager-name">{flow.name}</span><small>{flow.status==='active'?'Publicado':'Rascunho'}</small></button>)}</div><button className="flow-manager-delete" onClick={deleteFlow} disabled={flowId==='botmg-main-flow'}><Trash2 size={13}/> Apagar fluxo</button></aside>
    
    <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} title="No trackpad do Mac, aproxime ou afaste dois dedos para ampliar ou reduzir." onWheel={zoomAtPointer} onPointerDown={startCanvasPan} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
-    <div className="flow-canvas-inner" style={{width:canvasSize.width,height:canvasSize.height,transform:'scale('+zoom/100+')',transformOrigin:'top left'}}>
+    <div className="flow-canvas-inner" style={{width:canvasSize.width*zoom/100,height:canvasSize.height*zoom/100}}><div className="flow-canvas-world" style={{width:canvasSize.width,height:canvasSize.height,transform:'scale('+zoom/100+')',transformOrigin:'top left'}}>
      <div className="canvas-start" onClick={goToStart}>▶ INÍCIO DO FLUXO</div>
      <svg className="flow-connections" width={canvasSize.width} height={canvasSize.height}>
       {connections.map((c,i)=>{const from=blocks.find(b=>b.id===c.from),to=blocks.find(b=>b.id===c.to);if(!from||!to)return null;const x1=from.x+190,y1=from.y+60,x2=to.x,y2=to.y+60,mid=(x1+x2)/2;return <g key={'c'+i}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#8b73dc" strokeWidth="2.5"/><path d={'M '+(x2-7)+' '+(y2-5)+' L '+x2+' '+y2+' L '+(x2-7)+' '+(y2+5)} fill="none" stroke="#8b73dc" strokeWidth="2.5"/></g>})}
@@ -424,13 +426,13 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
      </svg>
      {blocks.map((b,i)=><div key={b.id} className={'map-block '+(selected===b.id?'chosen ':'')+(dragging?.id===b.id?'is-dragging ':'')+(blockPicker?.sourceId===b.id?'popup-open':'')} style={{left:b.x,top:b.y}} onPointerDown={e=>startBlockDrag(e,b)} onClick={()=>setSelected(b.id)}>
       <div className="connector-handle input-handle" title="Entrada" onPointerUp={e=>{e.stopPropagation();connectTo(b.id)}}/>
-      <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span>{b.isStart&&<span className="map-start-badge">INÍCIO</span>}<button className="map-block-menu" title="Adicionar bloco" onClick={e=>{e.stopPropagation();setSelected(b.id);setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined?null:{sourceId:b.id})}}>＋</button></div><b>{b.title}</b><p>{b.body}</p>
+      <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span>{b.isStart&&<span className="map-start-badge">MENSAGEM INICIAL</span>}<button className="map-block-menu" title="Adicionar bloco" onClick={e=>{e.stopPropagation();setSelected(b.id);setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined?null:{sourceId:b.id})}}>＋</button></div><b>{b.title}</b><p>{b.body}</p>
       {blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined&&renderBlockPicker(b.id)}
       {isChoice(b)&&<div className="map-options">{optionsOf(b).slice(0,b.type==='Botões'?3:10).map((o,oi)=><div className="map-option-row" key={o.id}><span>{o.label} → {o.action==='block'?(blocks.find(x=>x.id===o.targetBlockId)?.title||'Definir destino'):o.action==='url'?'Link':o.action==='whatsapp'?'WhatsApp':o.action==='pix'?'Pix':'Encerrar'}</span><button title={'Adicionar etapa após '+o.label} onClick={e=>{e.stopPropagation();setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi?null:{sourceId:b.id,optionIndex:oi})}}>＋</button>{blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi&&renderBlockPicker(b.id,oi)}</div>)}</div>}
       <div className="connector-handle output-handle" title="Conecte ao próximo bloco" onPointerDown={e=>{e.stopPropagation();setConnecting(b.id);setSelected(b.id)}} onPointerUp={e=>{e.stopPropagation();if(connecting!==null)connectTo(b.id)}}/><div className="block-connectors"><span/></div>
      </div>)}
      {blocks.length===0&&<div className="canvas-empty"><div>＋</div><b>Seu mapa está vazio</b><p>Arraste uma função da biblioteca para começar.</p></div>}
-    </div>
+    </div></div>
     <div className="canvas-instructions">{connecting!==null?'Agora clique no ponto de entrada do bloco de destino.':'Arraste os blocos livremente. Configure o que cada opção deve executar.'}</div>
    </div></div>
    <aside className="block-inspector"><div className="inspector-heading"><div><b>Editar bloco</b><small>{current?'Configure o conteúdo e o destino de cada opção.':'Selecione um bloco no mapa.'}</small></div>{current&&<button className="icon-btn" onClick={()=>setSelected(0)}><X size={16}/></button>}</div>
@@ -449,7 +451,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
       </div>)}
       {current.type==='Botões'&&<small className="muted">Limite de até 3 botões por mensagem. Cada botão pode seguir um caminho diferente.</small>}
      </div>}
-     {current.type==='Espera'&&<label className="field-label">Tempo de espera (segundos)<input type="number" min="1" max="10" value={current.waitSeconds??5} onChange={e=>update({waitSeconds:Math.max(1,Math.min(10,Number(e.target.value)||1)),body:'Aguardar '+Math.max(1,Math.min(10,Number(e.target.value)||1))+' segundos'})}/></label>}<div className="inspector-meta"><span>Posição no mapa</span><b>X: {Math.round(current.x)} · Y: {Math.round(current.y)}</b></div><button className={'btn full '+(current.isStart?'primary':'outline')} onClick={()=>setAsStart(current.id)}>{current.isStart?'✓ Este é o início':'⌂ Definir como início'}</button>
+     {current.type==='Espera'&&<label className="field-label">Tempo de espera (segundos)<input type="number" min="1" max="10" value={current.waitSeconds??5} onChange={e=>update({waitSeconds:Math.max(1,Math.min(10,Number(e.target.value)||1)),body:'Aguardar '+Math.max(1,Math.min(10,Number(e.target.value)||1))+' segundos'})}/></label>}<div className="inspector-meta"><span>Posição no mapa</span><b>X: {Math.round(current.x)} · Y: {Math.round(current.y)}</b></div><button className={'btn full '+(current.isStart?'primary':'outline')} onClick={()=>setAsStart(current.id)}>{current.isStart?'✓ Esta é a mensagem inicial':'⌂ Definir como mensagem inicial'}</button>
     </>:<div className="inspector-empty"><Blocks size={27}/><p>Escolha um bloco no mapa para editar o conteúdo, os botões e os destinos.</p></div>}
    </aside>
   </div>
