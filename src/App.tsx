@@ -204,7 +204,7 @@ const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem',
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷','Teste automático':'✧','Teste GOAT':'◉','Teste P2Cine':'◉','Teste NIX':'◉'}
 function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlows:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[]}) {
  const defaultBlocks:FlowBlock[]=[
-  {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?'},
+  {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?',isStart:true},
   {id:2,type:'Menu / Lista',x:520,y:100,title:'Iniciar atendimento',body:'Como podemos ajudar? Toque em Iniciar atendimento para ver as opções.',options:[
    {id:'teste_gratis',label:'Teste grátis',action:'block',targetBlockId:3},
    {id:'renovar_ativar',label:'Renovar ou ativar',action:'block',targetBlockId:4},
@@ -235,7 +235,8 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   const chosen=serverFlows.find(flow=>flow.id===flowId)||serverFlows.find(flow=>flow.status==='active')||serverFlows[0]
   if(!chosen)return
   setFlowId(chosen.id)
-  setBlocks(Array.isArray(chosen.flow_data?.blocks)&&chosen.flow_data.blocks.length?chosen.flow_data.blocks:defaultBlocks)
+  const loadedBlocks=Array.isArray(chosen.flow_data?.blocks)&&chosen.flow_data.blocks.length?chosen.flow_data.blocks:defaultBlocks
+  setBlocks(loadedBlocks.some(b=>b.isStart)?loadedBlocks:loadedBlocks.map((b,i)=>({...b,isStart:i===0})))
   setConnections(Array.isArray(chosen.flow_data?.connections)?chosen.flow_data.connections:[])
   setFlowTitle(chosen.name||'Fluxo de atendimento')
   setSaved(true)
@@ -330,7 +331,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   if(nextId===flowId)return
   if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e abrir outro fluxo?'))return
   const next=flowList.find(flow=>flow.id===nextId);if(!next)return
-  setFlowId(next.id);setFlowTitle(next.name);setBlocks(Array.isArray(next.flow_data?.blocks)?next.flow_data.blocks:defaultBlocks);setConnections(Array.isArray(next.flow_data?.connections)?next.flow_data.connections:[]);setSelected(1);setSaved(true)
+  setFlowId(next.id);setFlowTitle(next.name);const nextBlocks=Array.isArray(next.flow_data?.blocks)?next.flow_data.blocks:defaultBlocks;setBlocks(nextBlocks.some(b=>b.isStart)?nextBlocks:nextBlocks.map((b,i)=>({...b,isStart:i===0})));setConnections(Array.isArray(next.flow_data?.connections)?next.flow_data.connections:[]);setSelected(1);setSaved(true)
  }
  const createFlow=()=>{
   if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e criar outro fluxo?'))return
@@ -421,7 +422,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
       {connections.map((c,i)=>{const from=blocks.find(b=>b.id===c.from),to=blocks.find(b=>b.id===c.to);if(!from||!to)return null;const x1=from.x+190,y1=from.y+60,x2=to.x,y2=to.y+60,mid=(x1+x2)/2;return <g key={'c'+i}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#8b73dc" strokeWidth="2.5"/><path d={'M '+(x2-7)+' '+(y2-5)+' L '+x2+' '+y2+' L '+(x2-7)+' '+(y2+5)} fill="none" stroke="#8b73dc" strokeWidth="2.5"/></g>})}
       {blocks.flatMap(b=>optionsOf(b).filter(o=>o.action==='block'&&o.targetBlockId).map(o=>{const to=blocks.find(x=>x.id===o.targetBlockId);if(!to)return null;const idx=optionsOf(b).findIndex(x=>x.id===o.id);const x1=b.x+190,y1=b.y+92+idx*17,x2=to.x,y2=to.y+60,mid=(x1+x2)/2;return <g key={b.id+'-'+o.id}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#9b83ed" strokeWidth="2" strokeDasharray="5 4"/></g>}))}
      </svg>
-     {blocks.map((b,i)=><div key={b.id} className={'map-block '+(selected===b.id?'chosen ':'')+(dragging?.id===b.id?'is-dragging':'')} style={{left:b.x,top:b.y}} onPointerDown={e=>startBlockDrag(e,b)} onClick={()=>setSelected(b.id)}>
+     {blocks.map((b,i)=><div key={b.id} className={'map-block '+(selected===b.id?'chosen ':'')+(dragging?.id===b.id?'is-dragging ':'')+(blockPicker?.sourceId===b.id?'popup-open':'')} style={{left:b.x,top:b.y}} onPointerDown={e=>startBlockDrag(e,b)} onClick={()=>setSelected(b.id)}>
       <div className="connector-handle input-handle" title="Entrada" onPointerUp={e=>{e.stopPropagation();connectTo(b.id)}}/>
       <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span>{b.isStart&&<span className="map-start-badge">INÍCIO</span>}<button className="map-block-menu" title="Adicionar bloco" onClick={e=>{e.stopPropagation();setSelected(b.id);setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined?null:{sourceId:b.id})}}>＋</button></div><b>{b.title}</b><p>{b.body}</p>
       {blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined&&renderBlockPicker(b.id)}
