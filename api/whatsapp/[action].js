@@ -1,4 +1,4 @@
-const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(/\\/+$/, '')
+const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(new RegExp('/+$'), '')
 const API_KEY = process.env.BOTMG_WAHA_API_KEY || ''
 const SESSION = process.env.BOTMG_WAHA_SESSION || 'botmg'
 const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
