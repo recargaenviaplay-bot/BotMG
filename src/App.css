@@ -369,3 +369,7 @@
 .map-block .block-picker-grid button{font-size:8px;padding:6px}
 @media(max-width:1100px){.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-columns:155px minmax(0,1fr) 225px!important}}
 @media(max-width:760px){.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-columns:1fr!important}}
+
+
+/* Keep the new block picker anchored to its toolbar trigger */
+.toolbar-right{position:relative}
