@@ -175,8 +175,13 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Webhook não autorizado.' })
       }
       const event = req.body || {}
-      // Marca o instante em que o webhook chegou; mensagens recebidas antes da reativação nunca podem ser enviadas depois.
-      const webhookReceivedAt = new Date().toISOString()
+      // Usa o horário original da mensagem no WhatsApp (não o horário de entrega do webhook),
+      // para que até uma eventual repetição atrasada seja descartada após a reativação.
+      const rawMessageTimestamp = Number(event?.payload?.timestamp ?? event?.payload?._data?.messageTimestamp)
+      const messageTimestampMs = Number.isFinite(rawMessageTimestamp) && rawMessageTimestamp > 0
+        ? (rawMessageTimestamp < 1e12 ? rawMessageTimestamp * 1000 : rawMessageTimestamp)
+        : Date.now()
+      const webhookReceivedAt = new Date(messageTimestampMs).toISOString()
       const chatId = event?.payload?.from || event?.payload?.chatId || ''
       const isGroup = String(chatId).endsWith('@g.us')
       const contactSaved = chatId && !isGroup && BASE_URL && WAHA_API_KEY
