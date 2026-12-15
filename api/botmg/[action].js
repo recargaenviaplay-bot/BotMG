@@ -1,0 +1,142 @@
+const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(new RegExp('/+$'), '')
+const WAHA_API_KEY = process.env.BOTMG_WAHA_API_KEY || ''
+const WAHA_SESSION = process.env.BOTMG_WAHA_SESSION || 'botmg'
+const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
+const SUPABASE_URL = (process.env.VITE_BOTMG_SUPABASE_URL || '').replace(new RegExp('/+$'), '')
+const SUPABASE_ANON_KEY = process.env.VITE_BOTMG_SUPABASE_ANON_KEY || ''
+const ALLOWED_ORIGIN = 'https://botmg.vercel.app'
+
+function sameSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+async function rpc(name, body) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  })
+  const text = await response.text()
+  let data
+  try { data = text ? JSON.parse(text) : null } catch { data = { message: 'Resposta inválida do banco BOTMG.' } }
+  if (!response.ok) {
+    const error = new Error(data?.message || data?.hint || `Banco BOTMG respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
+async function sendWhatsAppText(chatId, text, replyTo) {
+  const response = await fetch(`${BASE_URL}/api/sendText`, {
+    method: 'POST',
+    headers: {
+      'X-Api-Key': WAHA_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    },
+    body: JSON.stringify({
+      session: WAHA_SESSION,
+      chatId,
+      text,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+    signal: AbortSignal.timeout(20000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WAHA.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WAHA respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
+export default async function handler(req, res) {
+  const origin = req.headers.origin
+  if (origin && origin !== ALLOWED_ORIGIN) {
+    return res.status(403).json({ error: 'Origem não autorizada.' })
+  }
+  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
+  res.setHeader('Vary', 'Origin')
+  res.setHeader('Cache-Control', 'no-store, max-age=0')
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-BOTMG-Access, X-BOTMG-Webhook')
+    return res.status(204).end()
+  }
+
+  if (!ACCESS_CODE || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    return res.status(503).json({ error: 'O backend BOTMG ainda não está configurado.' })
+  }
+
+  const action = req.query.action
+  try {
+    if (action === 'webhook' && req.method === 'POST') {
+      if (!sameSecret(req.headers['x-botmg-webhook'], ACCESS_CODE)) {
+        return res.status(401).json({ error: 'Webhook não autorizado.' })
+      }
+      const event = req.body || {}
+      const result = await rpc('botmg_process_waha_event', {
+        p_code: ACCESS_CODE,
+        p_event: event,
+      })
+      const reply = result?.reply
+      if (reply?.chatId && reply?.text) {
+        const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
+        if (!BASE_URL || !WAHA_API_KEY) {
+          return res.status(503).json({ accepted: true, stored: true, error: 'Envio WhatsApp não configurado.' })
+        }
+        const sent = await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
+        await rpc('botmg_log_outgoing', {
+          p_code: ACCESS_CODE,
+          p_chat_id: reply.chatId,
+          p_body: reply.text,
+          p_waha_response: sent,
+          p_is_automatic: true,
+        })
+        return res.status(200).json({ accepted: true, replied: true })
+      }
+      return res.status(200).json({ accepted: true, replied: false, duplicate: Boolean(result?.duplicate), ignored: Boolean(result?.ignored) })
+    }
+
+    if (!sameSecret(req.headers['x-botmg-access'], ACCESS_CODE)) {
+      return res.status(401).json({ error: 'Código de acesso inválido.' })
+    }
+
+    if (action === 'snapshot' && req.method === 'GET') {
+      const data = await rpc('botmg_admin_snapshot', { p_code: ACCESS_CODE })
+      return res.status(200).json(data)
+    }
+
+    if (action === 'sync' && req.method === 'POST') {
+      const data = await rpc('botmg_admin_sync', {
+        p_code: ACCESS_CODE,
+        p_payload: req.body || {},
+      })
+      return res.status(200).json(data)
+    }
+
+    return res.status(404).json({ error: 'Ação BOTMG não encontrada.' })
+  } catch (error) {
+    const status = Number.isInteger(error.status) ? error.status : 502
+    return res.status(status >= 400 && status < 600 ? status : 502).json({
+      error: error.name === 'TimeoutError'
+        ? 'O backend BOTMG demorou para responder. Tente novamente.'
+        : error.message || 'Falha ao processar a solicitação BOTMG.',
+    })
+  }
+}
