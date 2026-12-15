@@ -177,12 +177,12 @@ export default async function handler(req, res) {
             sent = await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
           }
           try {
-            const listSent = await sendWhatsAppList(reply.chatId, reply.list, reply.messageId)
+            const listSent = await sendWhatsAppList(reply.chatId, reply.list)
             sent = listSent
             interactive = true
           } catch {
             const rows = (reply.list.sections || []).flatMap(section => section.rows || [])
-            const fallback = `${reply.list.description || 'Como podemos ajudar?'}\\n\\n${rows.map((row, index) => `${index + 1}. ${row.title}`).join('\\n')}\\n\\nResponda com o número da opção.`
+            const fallback = [reply.list.description, rows.map(row => row.title).join('\\n')].filter(Boolean).join('\\n\\n')
             sent = await sendWhatsAppText(reply.chatId, fallback, reply.messageId)
           }
         } else if (reply.imageData) {
