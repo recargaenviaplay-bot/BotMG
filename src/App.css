@@ -344,3 +344,28 @@
 .flow-manager-delete{background:#211f30!important;border-color:#3c354d!important;color:#e39ba3!important}
 .flow-manager-delete:disabled{background:#211f30!important;color:#817b91!important}
 .flow-manager .icon-btn{background:#28253b!important;border-color:#45405c!important;color:#ddd5ff!important}
+
+
+/* Typebot editor: compact block palette, Mac trackpad zoom and per-branch insertion */
+.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-columns:190px minmax(0,1fr) 260px!important}
+.flow-canvas{overscroll-behavior:contain;touch-action:pan-x pan-y}
+.add-new-trigger{position:relative;white-space:nowrap}
+.block-picker-menu{position:absolute;z-index:30;top:calc(100% + 7px);right:0;width:300px;max-height:370px;overflow:auto;padding:10px;background:#211f30;border:1px solid #45405d;border-radius:11px;box-shadow:0 14px 36px rgba(0,0,0,.38);color:#f0edfa}
+.block-picker-title{font-size:10px;font-weight:800;color:#e8e3fa;margin:1px 2px 9px}
+.block-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.block-picker-grid button{min-width:0;display:flex;align-items:center;gap:7px;padding:8px 7px;border:1px solid #38344c;border-radius:7px;background:#29263a;color:#e7e2f6;font-size:9px;text-align:left;cursor:pointer}
+.block-picker-grid button:hover{background:#39324f;border-color:#7561a8}
+.block-picker-grid button span{font-size:14px}
+.map-block{overflow:visible}
+.map-block-menu{width:23px;height:23px;border:1px solid #4a4560;border-radius:6px;background:#28253a;color:#ded7f5;font-size:16px;line-height:1;cursor:pointer}
+.map-block-menu:hover{background:#3b3454}
+.map-start-badge{font-size:6px;font-weight:900;letter-spacing:.04em;color:#7de0b2;background:#173c32;border:1px solid #28634f;border-radius:4px;padding:3px 4px}
+.map-options{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:7px}
+.map-option-row{position:relative;display:flex;align-items:center;gap:4px;min-width:0}
+.map-option-row>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #46405c;background:#29263b;color:#d1c7f3;border-radius:5px;padding:4px 5px;font-size:7px}
+.map-option-row>button{flex:0 0 20px;width:20px;height:20px;border:1px solid #4a4560;border-radius:5px;background:#302b45;color:#e6ddff;font-size:13px;cursor:pointer}
+.map-option-row>.block-picker-menu{top:22px;left:0;right:auto;width:260px;max-height:310px}
+.map-block .block-picker-menu{top:29px;right:-4px;width:270px;max-height:310px}
+.map-block .block-picker-grid button{font-size:8px;padding:6px}
+@media(max-width:1100px){.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-columns:155px minmax(0,1fr) 225px!important}}
+@media(max-width:760px){.typebot-workspace,.typebot-workspace.palette-hidden{grid-template-columns:1fr!important}}
