@@ -246,6 +246,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  const [testEnded,setTestEnded]=useState(false)
  const [testLog,setTestLog]=useState<string[]>([])
  const canvasRef=useRef<HTMLDivElement>(null)
+ const panRef=useRef<{pointerId:number;clientX:number;clientY:number;scrollLeft:number;scrollTop:number}|null>(null)
  const current=blocks.find(b=>b.id===selected)
  const isChoice=(b:FlowBlock)=>b.type==='Menu / Lista'||b.type==='Botões'
  const optionsOf=(b:FlowBlock):FlowOption[]=>{
@@ -276,14 +277,21 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
   setSelected(b.id);setDragging({id:b.id,dx:(e.clientX-rect.left+canvasRef.current!.scrollLeft)/(zoom/100)-b.x,dy:(e.clientY-rect.top+canvasRef.current!.scrollTop)/(zoom/100)-b.y})
  }
+ const startCanvasPan=(e:import("react").PointerEvent<HTMLDivElement>)=>{
+  if((e.target as HTMLElement).closest('.map-block,.canvas-start,button,.connector-handle'))return
+  if(e.button!==0&&e.button!==1)return
+  e.preventDefault();panRef.current={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY,scrollLeft:e.currentTarget.scrollLeft,scrollTop:e.currentTarget.scrollTop}
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
+ }
  const moveCanvas=(e:import("react").PointerEvent<HTMLDivElement>)=>{
+  if(panRef.current?.pointerId===e.pointerId){e.currentTarget.scrollLeft=panRef.current.scrollLeft-(e.clientX-panRef.current.clientX);e.currentTarget.scrollTop=panRef.current.scrollTop-(e.clientY-panRef.current.clientY);return}
   if(!dragging||!canvasRef.current)return
   const rect=canvasRef.current.getBoundingClientRect()
   const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-dragging.dx)
   const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-dragging.dy)
   setBlocks(v=>v.map(b=>b.id===dragging.id?{...b,x,y}:b));markChanged()
  }
- const endCanvas=()=>setDragging(null)
+ const endCanvas=(e?:import("react").PointerEvent<HTMLDivElement>)=>{if(!e||panRef.current?.pointerId===e.pointerId)panRef.current=null;setDragging(null)}
  const drop=(e:React.DragEvent<HTMLDivElement>)=>{
   e.preventDefault();const rect=canvasRef.current?.getBoundingClientRect();if(!rect)return
   const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-95);const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-35)
@@ -310,7 +318,16 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  const goToStart=()=>{
   const start=blocks.find(b=>b.id===1)||blocks[0];if(!start)return
   const el=canvasRef.current;if(!el)return
-  el.scrollTo({left:Math.max(0,start.x*zoom/100-80),top:Math.max(0,start.y*zoom/100-50),behavior:'smooth'});setSelected(start.id)
+  el.scrollTo({left:Math.max(0,start.x*zoom/100-(el.clientWidth-190)/2),top:Math.max(0,start.y*zoom/100-(el.clientHeight-110)/2),behavior:'smooth'});setSelected(start.id)
+ }
+ const fitMap=()=>{
+  const el=canvasRef.current;if(!el||!blocks.length)return
+  const minX=Math.min(...blocks.map(b=>b.x)),minY=Math.min(...blocks.map(b=>b.y))
+  const maxX=Math.max(...blocks.map(b=>b.x+220)),maxY=Math.max(...blocks.map(b=>b.y+Math.max(150,110+optionsOf(b).length*22)))
+  const width=Math.max(220,maxX-minX),height=Math.max(150,maxY-minY)
+  const scale=Math.max(.2,Math.min(1.25,(el.clientWidth-100)/width,(el.clientHeight-100)/height))
+  setZoom(Math.round(scale*100))
+  requestAnimationFrame(()=>el.scrollTo({left:Math.max(0,minX*scale-(el.clientWidth-width*scale)/2),top:Math.max(0,minY*scale-(el.clientHeight-height*scale)/2),behavior:'smooth'}))
  }
  const saveFlow=async(publish=false)=>{
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(blocks))
@@ -358,11 +375,11 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  const testBlock=blocks.find(b=>b.id===testBlockId)
  return <section className="page-content typebot-page">
   <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn outline" onClick={()=>saveFlow(false)}>▣ Salvar fluxo</button><button className="btn primary" onClick={()=>saveFlow(true)}>↗ Publicar fluxo</button></div></div>
-  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Configure o destino de cada opção</span><button className="btn outline small" onClick={goToStart}>⌂ Início do fluxo</button><button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(40,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(150,v+10))}>+</button><button className="zoom-btn" onClick={()=>setShowPalette(v=>!v)} title="Mostrar/ocultar funções"><Blocks size={15}/></button></div></div>
+  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Configure o destino de cada opção</span><button className="btn outline small" onClick={goToStart}>⌂ Início</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(40,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(150,v+10))}>+</button><button className="zoom-btn" onClick={()=>setShowPalette(v=>!v)} title="Mostrar/ocultar funções"><Blocks size={15}/></button></div></div>
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden':'')}>
    <aside className="flow-manager"><div className="flow-manager-head"><b>Meus fluxos</b><button className="icon-btn" title="Criar fluxo" onClick={createFlow}><Plus size={15}/></button></div><div className="flow-manager-list">{flowList.map(flow=><button key={flow.id} className={'flow-manager-item '+(flow.id===flowId?'selected':'')} onClick={()=>switchFlow(flow.id)}><span className="flow-manager-name">{flow.name}</span><small>{flow.status==='active'?'Publicado':'Rascunho'}</small></button>)}</div><button className="flow-manager-delete" onClick={deleteFlow} disabled={flowId==='botmg-main-flow'}><Trash2 size={13}/> Apagar fluxo</button></aside>
    {showPalette&&<aside className="block-palette"><div className="palette-heading"><div><b>Blocos e comandos</b><small>Arraste para o mapa</small></div><button className="icon-btn" onClick={()=>setShowPalette(false)}><X size={16}/></button></div><div className="palette-search"><Search size={14}/><span>Funções disponíveis</span></div><div className="palette-list">{blockTypes.map(type=><button key={type} draggable onDragStart={e=>{e.dataTransfer.setData('text/plain',type);setDragType(type)}} onDragEnd={()=>setDragType(null)} onClick={()=>addBlock(type)} className="palette-item"><span className="palette-symbol">{blockIcons[type]}</span><span>{type}</span><Plus size={13}/></button>)}</div><div className="palette-foot">Arraste ou clique para adicionar. Conecte os blocos pelos pontos.</div></aside>}
-   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
+   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onPointerDown={startCanvasPan} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
     <div className="flow-canvas-inner" style={{width:canvasSize.width,height:canvasSize.height,transform:'scale('+zoom/100+')',transformOrigin:'top left'}}>
      <div className="canvas-start" onClick={goToStart}>▶ INÍCIO DO FLUXO</div>
      <svg className="flow-connections" width={canvasSize.width} height={canvasSize.height}>
