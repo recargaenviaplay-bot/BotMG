@@ -204,15 +204,19 @@ const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem',
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷','Teste automático':'✧','Teste GOAT':'◉','Teste P2Cine':'◉','Teste NIX':'◉'}
 function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlow:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}|null}) {
  const defaultBlocks:FlowBlock[]=[
-  {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?'},
-  {id:2,type:'Menu / Lista',x:520,y:100,title:'Menu principal',body:'Consultar planos\nFalar com suporte\nConhecer ofertas',options:[
-   {id:'opt-0',label:'Consultar planos',action:'block',targetBlockId:3},
-   {id:'opt-1',label:'Falar com suporte',action:'block',targetBlockId:4},
-   {id:'opt-2',label:'Conhecer ofertas',action:'block',targetBlockId:5}
+  {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui.'},
+  {id:2,type:'Menu / Lista',x:520,y:100,title:'Iniciar atendimento',body:'Como podemos ajudar? Toque em Iniciar atendimento para ver as opções.',options:[
+   {id:'teste_gratis',label:'Teste grátis',action:'block',targetBlockId:3},
+   {id:'renovar_ativar',label:'Renovar ou ativar',action:'block',targetBlockId:4},
+   {id:'planos',label:'Planos',action:'block',targetBlockId:5},
+   {id:'suporte',label:'Suporte',action:'block',targetBlockId:6},
+   {id:'chave_pix',label:'Chave Pix',action:'block',targetBlockId:7}
   ]},
-  {id:3,type:'Mensagem',x:900,y:40,title:'Consultar planos',body:'Claro! Para consultar planos e valores atualizados, envie sua dúvida por aqui.'},
-  {id:4,type:'Mensagem',x:900,y:260,title:'Falar com suporte',body:'Vamos ajudar você. Descreva sua dúvida ou problema nesta conversa.'},
-  {id:5,type:'Mensagem',x:900,y:480,title:'Conhecer ofertas',body:'As ofertas serão apresentadas por aqui assim que forem cadastradas.'}
+  {id:3,type:'Mensagem',x:900,y:0,title:'Teste grátis',body:'Você selecionou Teste grátis. Vamos configurar esta etapa em seguida.'},
+  {id:4,type:'Mensagem',x:900,y:190,title:'Renovar ou ativar',body:'Você selecionou Renovar ou ativar. Vamos configurar esta etapa em seguida.'},
+  {id:5,type:'Mensagem',x:900,y:380,title:'Planos',body:'Você selecionou Planos. Vamos configurar esta etapa em seguida.'},
+  {id:6,type:'Mensagem',x:900,y:570,title:'Suporte',body:'Você selecionou Suporte. Vamos configurar esta etapa em seguida.'},
+  {id:7,type:'Mensagem',x:900,y:760,title:'Chave Pix',body:'Você selecionou Chave Pix. Vamos configurar esta etapa em seguida.'}
  ]
  const [blocks,setBlocks]=useState<FlowBlock[]>(()=>{try{const v=localStorage.getItem('botmg-typebot-blocks');return v?JSON.parse(v) as FlowBlock[]:defaultBlocks}catch{return defaultBlocks}})
  const [connections,setConnections]=useState<{from:number;to:number}[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-typebot-connections')||'[{\"from\":1,\"to\":2}]') as {from:number;to:number}[]}catch{return [{from:1,to:2}]}})
@@ -245,15 +249,16 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
  const current=blocks.find(b=>b.id===selected)
  const isChoice=(b:FlowBlock)=>b.type==='Menu / Lista'||b.type==='Botões'
  const optionsOf=(b:FlowBlock):FlowOption[]=>{
+  if(Array.isArray(b.options)&&b.options.length)return b.options
   const labels=(b.body||'').split('\n').map(v=>v.trim()).filter(Boolean)
-  return labels.map((label,i)=>b.options?.[i]?{...b.options[i],label}:{id:'opt-'+i,label,action:'block' as FlowAction})
+  return labels.map((label,i)=>({id:'opt-'+i,label,action:'block' as FlowAction}))
  }
  const markChanged=()=>setSaved(false)
  const update=(patch:Partial<FlowBlock>)=>{setBlocks(v=>v.map(b=>b.id===selected?{...b,...patch}:b));markChanged()}
  const updateOption=(index:number,patch:Partial<FlowOption>)=>{
   if(!current)return
   const opts=optionsOf(current).map((o,i)=>i===index?{...o,...patch}:o)
-  update({options:opts,body:opts.map(o=>o.label).join('\n')})
+  update({options:opts,...(current.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})})
  }
  const addBlock=(type:BlockType,x=220,y=220)=>{
   const id=Date.now()+Math.floor(Math.random()*1000)
@@ -355,9 +360,9 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
    <aside className="block-inspector"><div className="inspector-heading"><div><b>Editar bloco</b><small>{current?'Configure o conteúdo e o destino de cada opção.':'Selecione um bloco no mapa.'}</small></div>{current&&<button className="icon-btn" onClick={()=>setSelected(0)}><X size={16}/></button>}</div>
     {current?<><div className="inspector-block-title"><span className="palette-symbol">{blockIcons[current.type]}</span><div><small>B{blocks.findIndex(b=>b.id===current.id)+1}</small><b>{current.type}</b></div><button className="delete-block" onClick={remove}><Trash2 size={15}/></button></div>
      <label className="field-label">Nome do bloco<input value={current.title} onChange={e=>update({title:e.target.value})}/></label>
-     <label className="field-label">Conteúdo / mensagem<textarea rows={4} value={current.body} onChange={e=>update({body:e.target.value,options:isChoice(current)?current.body.split('\n').map((label,i)=>({...optionsOf(current)[i],id:optionsOf(current)[i]?.id||'opt-'+i,label})):current.options})}/></label>
+     <label className="field-label">Conteúdo / mensagem<textarea rows={4} value={current.body} onChange={e=>update({body:e.target.value,options:current.type==='Botões'?e.target.value.split('\n').map((label,i)=>({...optionsOf(current)[i],id:optionsOf(current)[i]?.id||'opt-'+i,label})):current.options})}/></label>
      {current.type==='Modelo de mensagem'&&<div className="inspector-options"><div className="options-title">Biblioteca de modelos</div>{templates.length===0?<p className="muted">Ainda não há modelos salvos. Crie um na seção Modelos.</p>:<><select className="template-picker" value={current.templateId||''} onChange={e=>applyTemplate(e.target.value)}><option value="">Selecione um modelo...</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>{current.templateId&&templates.find(t=>t.id===current.templateId)?.image&&<img className="inspector-template-image" src={templates.find(t=>t.id===current.templateId)?.image} alt="Prévia do modelo"/>}<small>Legenda: {templates.find(t=>t.id===current.templateId)?.caption||'—'}</small></>}</div>}
-     {isChoice(current)&&<div className="inspector-options"><div className="options-title">Botões e destinos <button onClick={()=>{const opts=[...optionsOf(current),{id:'opt-'+Date.now(),label:'Nova opção',action:'block' as FlowAction}];update({options:opts,body:opts.map(o=>o.label).join('\n')})}}><Plus size={13}/> Adicionar</button></div>
+     {isChoice(current)&&<div className="inspector-options"><div className="options-title">Botões e destinos <button onClick={()=>{const opts=[...optionsOf(current),{id:'opt-'+Date.now(),label:'Nova opção',action:'block' as FlowAction}];update({options:opts,...(current.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})})}}><Plus size={13}/> Adicionar</button></div>
       {optionsOf(current).map((option,i)=><div className="option-config" key={option.id}>
        <div className="option-line"><input aria-label="Texto do botão" value={option.label} onChange={e=>updateOption(i,{label:e.target.value})}/><button aria-label="Remover opção" onClick={()=>{const opts=optionsOf(current).filter((_,j)=>j!==i);update({options:opts,body:opts.map(o=>o.label).join('\n')})}}><Trash2 size={13}/></button></div>
        <label className="field-label">Ao clicar, executar<select value={option.action} onChange={e=>updateOption(i,{action:e.target.value as FlowAction})}><option value="block">Ir para outro bloco</option><option value="url">Abrir endereço / link</option><option value="whatsapp">Abrir conversa no WhatsApp</option><option value="pix">Copiar chave Pix</option><option value="end">Encerrar atendimento</option></select></label>
