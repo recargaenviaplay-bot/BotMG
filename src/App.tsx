@@ -223,8 +223,8 @@ function TypebotBuilder({notify,templates,accessCode,serverFlow}:{notify:(s:stri
  const [showPalette,setShowPalette]=useState(true)
  const [flowTitle,setFlowTitle]=useState(()=>localStorage.getItem('botmg-typebot-title')||'Novo fluxo de atendimento')
  useEffect(()=>{
-  const flowData=serverFlow?.flow_data
-  if(!flowData?.blocks?.length)return
+  if(!serverFlow || !serverFlow.flow_data?.blocks?.length)return
+  const flowData=serverFlow.flow_data
   setBlocks(flowData.blocks)
   setConnections(Array.isArray(flowData.connections)?flowData.connections:[])
   setFlowTitle(serverFlow.name||'Fluxo de atendimento')
