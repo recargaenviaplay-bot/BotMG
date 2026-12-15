@@ -199,7 +199,7 @@ function App() {
 type BlockType = 'Mensagem'|'Mensagem pronta'|'Modelo de mensagem'|'Botões'|'Menu / Lista'|'Imagem'|'Vídeo'|'Áudio'|'Arquivo'|'Link'|'Copiar texto'|'Espera'|'Teste automático'|'Teste GOAT'|'Teste P2Cine'|'Teste NIX'
 type FlowAction = 'block'|'url'|'whatsapp'|'pix'|'end'
 type FlowOption = {id:string;label:string;action:FlowAction;targetBlockId?:number;url?:string;phone?:string;pixKey?:string}
-type FlowBlock = {id:number;type:BlockType;x:number;y:number;title:string;body:string;templateId?:string;options?:FlowOption[]}
+type FlowBlock = {id:number;type:BlockType;x:number;y:number;title:string;body:string;templateId?:string;options?:FlowOption[];isStart?:boolean;waitSeconds?:number}
 const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem','Botões','Menu / Lista','Imagem','Vídeo','Áudio','Arquivo','Link','Copiar texto','Espera','Teste automático','Teste GOAT','Teste P2Cine','Teste NIX']
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷','Teste automático':'✧','Teste GOAT':'◉','Teste P2Cine':'◉','Teste NIX':'◉'}
 function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlows:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[]}) {
@@ -226,7 +226,8 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  const [dragType,setDragType]=useState<BlockType|null>(null)
  const [dragging,setDragging]=useState<{id:number;dx:number;dy:number}|null>(null)
  const [connecting,setConnecting]=useState<number|null>(null)
- const [showPalette,setShowPalette]=useState(true)
+ const [showPalette,setShowPalette]=useState(false)
+ const [blockPicker,setBlockPicker]=useState<{sourceId?:number;optionIndex?:number}|null>(null)
  const [flowTitle,setFlowTitle]=useState(()=>localStorage.getItem('botmg-typebot-title')||'Atendimento automático BOTMG')
  useEffect(()=>{
   setFlowList(serverFlows)
@@ -261,13 +262,33 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   const opts=optionsOf(current).map((o,i)=>i===index?{...o,...patch}:o)
   update({options:opts,...(current.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})})
  }
- const addBlock=(type:BlockType,x=220,y=220)=>{
-  const id=Date.now()+Math.floor(Math.random()*1000)
+ const makeBlock=(type:BlockType,x:number,y:number,id=Date.now()+Math.floor(Math.random()*1000)):FlowBlock=>{
   const body=type==='Menu / Lista'?'Consultar planos\nFalar com suporte':type==='Botões'?'Sim\nNão':type==='Espera'?'Aguardar 5 segundos':type==='Modelo de mensagem'?'Selecione um modelo salvo.':'Digite o conteúdo desta etapa.'
   const labels=body.split('\n').filter(Boolean)
   const options=type==='Menu / Lista'||type==='Botões'?labels.map((label,i)=>({id:'opt-'+i,label,action:'block' as FlowAction})):undefined
-  setBlocks(v=>[...v,{id,type,x,y,title:type,body,options}]);setSelected(id);markChanged()
+  return {id,type,x,y,title:type,body,options,...(type==='Espera'?{waitSeconds:5}:{})}
  }
+ const addBlock=(type:BlockType,x?:number,y?:number)=>{
+  const el=canvasRef.current;const scale=zoom/100
+  const px=x??(el?(el.scrollLeft+el.clientWidth/2)/scale-110:220)
+  const py=y??(el?(el.scrollTop+el.clientHeight/2)/scale-80:220)
+  const block=makeBlock(type,Math.max(20,px),Math.max(20,py))
+  setBlocks(v=>[...v,block]);setSelected(block.id);setBlockPicker(null);markChanged()
+ }
+ const addBlockFrom=(sourceId:number,type:BlockType,optionIndex?:number)=>{
+  const source=blocks.find(b=>b.id===sourceId);if(!source)return
+  const id=Date.now()+Math.floor(Math.random()*1000)
+  const y=source.y+(optionIndex===undefined?190:105+optionIndex*155)
+  const block=makeBlock(type,source.x+360,y,id)
+  setBlocks(v=>[...v,block])
+  if(optionIndex!==undefined){
+   const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
+   setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts,...(source.type==='Botões'?{body:opts.map(o=>o.label).join('\\n')}:{})}:b))
+  }else setConnections(v=>[...v,{from:sourceId,to:id}])
+  setSelected(id);setBlockPicker(null);markChanged()
+ }
+ const setAsStart=(id:number)=>{setBlocks(v=>v.map(b=>({...b,isStart:b.id===id})));setSelected(id);markChanged();notify('Bloco definido como início do fluxo.')}
+ const renderBlockPicker=(sourceId?:number,optionIndex?:number)=><div className="block-picker-menu"><div className="block-picker-title">Adicionar bloco ou comando</div><div className="block-picker-grid">{blockTypes.map(type=><button key={type} onClick={()=>sourceId===undefined?addBlock(type):addBlockFrom(sourceId,type,optionIndex)}><span>{blockIcons[type]}</span>{type}</button>)}</div></div>
  const applyTemplate=(templateId:string)=>{const t=templates.find(item=>item.id===templateId);if(t&&current)update({templateId,body:t.caption||t.name,title:t.name})}
  const remove=()=>{if(!current)return;setBlocks(v=>v.filter(b=>b.id!==selected));setConnections(v=>v.filter(c=>c.from!==selected&&c.to!==selected));setSelected(0);markChanged()}
  const startBlockDrag=(e:import("react").PointerEvent<HTMLDivElement>,b:FlowBlock)=>{
@@ -276,6 +297,13 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   const rect=canvasRef.current?.getBoundingClientRect();if(!rect)return
   try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
   setSelected(b.id);setDragging({id:b.id,dx:(e.clientX-rect.left+canvasRef.current!.scrollLeft)/(zoom/100)-b.x,dy:(e.clientY-rect.top+canvasRef.current!.scrollTop)/(zoom/100)-b.y})
+ }
+ const zoomAtPointer=(e:React.WheelEvent<HTMLDivElement>)=>{
+  if(!e.ctrlKey&&!e.metaKey)return
+  e.preventDefault();const rect=e.currentTarget.getBoundingClientRect();const px=e.clientX-rect.left,py=e.clientY-rect.top
+  const oldScale=zoom/100;const next=Math.max(25,Math.min(200,Math.round((zoom*Math.exp(-e.deltaY*0.006))/5)*5));if(next===zoom)return
+  const ratio=next/zoom;const left=(e.currentTarget.scrollLeft+px)*ratio-px;const top=(e.currentTarget.scrollTop+py)*ratio-py
+  setZoom(next);requestAnimationFrame(()=>{if(canvasRef.current){canvasRef.current.scrollLeft=left;canvasRef.current.scrollTop=top}})
  }
  const startCanvasPan=(e:import("react").PointerEvent<HTMLDivElement>)=>{
   if((e.target as HTMLElement).closest('.map-block,.canvas-start,button,.connector-handle'))return
@@ -346,7 +374,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
   }else{notify('Fluxo salvo localmente. Acesse o WhatsApp para liberar a publicação no servidor.')}
   setSaved(true)
  }
- const startTest=()=>{const start=blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
+ const startTest=()=>{const start=blocks.find(b=>b.isStart)||blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
  const followOption=(option:FlowOption)=>{
   const label=option.label
   setTestLog(v=>[...v,label])
@@ -375,21 +403,22 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
  const testBlock=blocks.find(b=>b.id===testBlockId)
  return <section className="page-content typebot-page">
   <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>{if(window.confirm('Limpar todos os blocos deste fluxo?')){setBlocks([]);setConnections([]);setSelected(0);markChanged()}}}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn outline" onClick={()=>saveFlow(false)}>▣ Salvar fluxo</button><button className="btn primary" onClick={()=>saveFlow(true)}>↗ Publicar fluxo</button></div></div>
-  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Configure o destino de cada opção</span><button className="btn outline small" onClick={goToStart}>⌂ Início</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(40,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(150,v+10))}>+</button><button className="zoom-btn" onClick={()=>setShowPalette(v=>!v)} title="Mostrar/ocultar funções"><Blocks size={15}/></button></div></div>
+  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Configure o destino de cada opção</span><button className="btn outline small" onClick={goToStart}>⌂ Início</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="btn outline small add-new-trigger" onClick={()=>setShowPalette(v=>!v)}>＋ Adicionar novo</button>{showPalette&&renderBlockPicker()}<button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(25,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(200,v+10))}>+</button></div></div>
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden':'')}>
    <aside className="flow-manager"><div className="flow-manager-head"><b>Meus fluxos</b><button className="icon-btn" title="Criar fluxo" onClick={createFlow}><Plus size={15}/></button></div><div className="flow-manager-list">{flowList.map(flow=><button key={flow.id} className={'flow-manager-item '+(flow.id===flowId?'selected':'')} onClick={()=>switchFlow(flow.id)}><span className="flow-manager-name">{flow.name}</span><small>{flow.status==='active'?'Publicado':'Rascunho'}</small></button>)}</div><button className="flow-manager-delete" onClick={deleteFlow} disabled={flowId==='botmg-main-flow'}><Trash2 size={13}/> Apagar fluxo</button></aside>
-   {showPalette&&<aside className="block-palette"><div className="palette-heading"><div><b>Blocos e comandos</b><small>Arraste para o mapa</small></div><button className="icon-btn" onClick={()=>setShowPalette(false)}><X size={16}/></button></div><div className="palette-search"><Search size={14}/><span>Funções disponíveis</span></div><div className="palette-list">{blockTypes.map(type=><button key={type} draggable onDragStart={e=>{e.dataTransfer.setData('text/plain',type);setDragType(type)}} onDragEnd={()=>setDragType(null)} onClick={()=>addBlock(type)} className="palette-item"><span className="palette-symbol">{blockIcons[type]}</span><span>{type}</span><Plus size={13}/></button>)}</div><div className="palette-foot">Arraste ou clique para adicionar. Conecte os blocos pelos pontos.</div></aside>}
-   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onPointerDown={startCanvasPan} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
+   
+   <div className="flow-canvas-wrap"><div className="canvas-topline"><span><span className="canvas-live-dot"/> MAPA DO FLUXO</span><span>{blocks.length} blocos · {connections.length} conexões</span></div><div className="flow-canvas" ref={canvasRef} onWheel={zoomAtPointer} onPointerDown={startCanvasPan} onDragOver={e=>e.preventDefault()} onDrop={drop} onPointerMove={moveCanvas} onPointerUp={endCanvas} onPointerCancel={endCanvas}>
     <div className="flow-canvas-inner" style={{width:canvasSize.width,height:canvasSize.height,transform:'scale('+zoom/100+')',transformOrigin:'top left'}}>
      <div className="canvas-start" onClick={goToStart}>▶ INÍCIO DO FLUXO</div>
      <svg className="flow-connections" width={canvasSize.width} height={canvasSize.height}>
       {connections.map((c,i)=>{const from=blocks.find(b=>b.id===c.from),to=blocks.find(b=>b.id===c.to);if(!from||!to)return null;const x1=from.x+190,y1=from.y+60,x2=to.x,y2=to.y+60,mid=(x1+x2)/2;return <g key={'c'+i}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#8b73dc" strokeWidth="2.5"/><path d={'M '+(x2-7)+' '+(y2-5)+' L '+x2+' '+y2+' L '+(x2-7)+' '+(y2+5)} fill="none" stroke="#8b73dc" strokeWidth="2.5"/></g>})}
-      {blocks.flatMap(b=>optionsOf(b).filter(o=>o.action==='block'&&o.targetBlockId).map(o=>{const to=blocks.find(x=>x.id===o.targetBlockId);if(!to)return null;const idx=optionsOf(b).findIndex(x=>x.id===o.id);const x1=b.x+190,y1=b.y+92+idx*17,x2=to.x,y2=to.y+60,mid=(x1+x2)/2;return <g key={b.id+'-'+o.id}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#9b83ed" strokeWidth="2" strokeDasharray="5 4"/><text x={x1+5} y={y1-5} fill="#9b83ed" fontSize="10">{o.label.slice(0,22)}</text></g>}))}
+      {blocks.flatMap(b=>optionsOf(b).filter(o=>o.action==='block'&&o.targetBlockId).map(o=>{const to=blocks.find(x=>x.id===o.targetBlockId);if(!to)return null;const idx=optionsOf(b).findIndex(x=>x.id===o.id);const x1=b.x+190,y1=b.y+92+idx*17,x2=to.x,y2=to.y+60,mid=(x1+x2)/2;return <g key={b.id+'-'+o.id}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#9b83ed" strokeWidth="2" strokeDasharray="5 4"/></g>}))}
      </svg>
      {blocks.map((b,i)=><div key={b.id} className={'map-block '+(selected===b.id?'chosen ':'')+(dragging?.id===b.id?'is-dragging':'')} style={{left:b.x,top:b.y}} onPointerDown={e=>startBlockDrag(e,b)} onClick={()=>setSelected(b.id)}>
       <div className="connector-handle input-handle" title="Entrada" onPointerUp={e=>{e.stopPropagation();connectTo(b.id)}}/>
-      <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span><button className="map-block-menu" onClick={e=>{e.stopPropagation();setSelected(b.id)}}>•••</button></div><b>{b.title}</b><p>{b.body}</p>
-      {isChoice(b)&&<div className="map-options">{optionsOf(b).slice(0,b.type==='Botões'?3:10).map(o=><span key={o.id}>{o.label} → {o.action==='block'?(blocks.find(x=>x.id===o.targetBlockId)?.title||'Definir destino'):o.action==='url'?'Link':o.action==='whatsapp'?'WhatsApp':o.action==='pix'?'Pix':'Encerrar'}</span>)}</div>}
+      <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span>{b.isStart&&<span className="map-start-badge">INÍCIO</span>}<button className="map-block-menu" title="Adicionar bloco" onClick={e=>{e.stopPropagation();setSelected(b.id);setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined?null:{sourceId:b.id})}}>＋</button></div><b>{b.title}</b><p>{b.body}</p>
+      {blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined&&renderBlockPicker(b.id)}
+      {isChoice(b)&&<div className="map-options">{optionsOf(b).slice(0,b.type==='Botões'?3:10).map((o,oi)=><div className="map-option-row" key={o.id}><span>{o.label} → {o.action==='block'?(blocks.find(x=>x.id===o.targetBlockId)?.title||'Definir destino'):o.action==='url'?'Link':o.action==='whatsapp'?'WhatsApp':o.action==='pix'?'Pix':'Encerrar'}</span><button title={'Adicionar etapa após '+o.label} onClick={e=>{e.stopPropagation();setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi?null:{sourceId:b.id,optionIndex:oi})}}>＋</button>{blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi&&renderBlockPicker(b.id,oi)}</div>)}</div>}
       <div className="connector-handle output-handle" title="Conecte ao próximo bloco" onPointerDown={e=>{e.stopPropagation();setConnecting(b.id);setSelected(b.id)}} onPointerUp={e=>{e.stopPropagation();if(connecting!==null)connectTo(b.id)}}/><div className="block-connectors"><span/></div>
      </div>)}
      {blocks.length===0&&<div className="canvas-empty"><div>＋</div><b>Seu mapa está vazio</b><p>Arraste uma função da biblioteca para começar.</p></div>}
@@ -412,7 +441,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
       </div>)}
       {current.type==='Botões'&&<small className="muted">Limite de até 3 botões por mensagem. Cada botão pode seguir um caminho diferente.</small>}
      </div>}
-     <div className="inspector-meta"><span>Posição no mapa</span><b>X: {Math.round(current.x)} · Y: {Math.round(current.y)}</b></div><button className="btn outline full" onClick={()=>notify('As opções configuradas já podem ser testadas no modo Testar fluxo.')}>Configurações avançadas</button>
+     {current.type==='Espera'&&<label className="field-label">Tempo de espera (segundos)<input type="number" min="1" max="10" value={current.waitSeconds??5} onChange={e=>update({waitSeconds:Math.max(1,Math.min(10,Number(e.target.value)||1)),body:'Aguardar '+Math.max(1,Math.min(10,Number(e.target.value)||1))+' segundos'})}/></label>}<div className="inspector-meta"><span>Posição no mapa</span><b>X: {Math.round(current.x)} · Y: {Math.round(current.y)}</b></div><button className={'btn full '+(current.isStart?'primary':'outline')} onClick={()=>setAsStart(current.id)}>{current.isStart?'✓ Este é o início':'⌂ Definir como início'}</button>
     </>:<div className="inspector-empty"><Blocks size={27}/><p>Escolha um bloco no mapa para editar o conteúdo, os botões e os destinos.</p></div>}
    </aside>
   </div>
