@@ -373,3 +373,7 @@
 
 /* Keep the new block picker anchored to its toolbar trigger */
 .toolbar-right{position:relative}
+
+
+.map-block.popup-open{z-index:40}
+.toolbar-right .block-picker-menu{z-index:80}
