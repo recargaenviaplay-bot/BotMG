@@ -325,7 +325,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows}:{notify:(s:str
     if(!response.ok)throw new Error(data.error||'Não foi possível sincronizar o fluxo com o servidor.')
     setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:nextStatus,flow_data:{blocks,connections}}:{...flow,status:publish?'draft':flow.status}))
     notify(publish?'Fluxo publicado e ativo no servidor BOTMG.':'Fluxo salvo no servidor BOTMG.')
-   }catch(error){notify(error instanceof Error?error.message:'Falha ao sincronizar o fluxo.')}
+   }catch(error){notify(error instanceof Error?error.message:'Falha ao sincronizar o fluxo.');return}
   }else{notify('Fluxo salvo localmente. Acesse o WhatsApp para liberar a publicação no servidor.')}
   setSaved(true)
  }
