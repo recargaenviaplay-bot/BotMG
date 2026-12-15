@@ -325,3 +325,22 @@
  .flow-manager-delete{margin-top:0}
  .flow-canvas-inner{min-width:5000px;min-height:4000px}
 }
+
+
+/* Typebot canvas navigation: drag empty space to pan and fit every block */
+.flow-canvas{cursor:grab;touch-action:pan-x pan-y;user-select:none}
+.flow-canvas:active{cursor:grabbing}
+.flow-canvas-inner{transform-origin:top left;will-change:transform}
+.flow-connections{pointer-events:none}
+.canvas-instructions{pointer-events:none}
+.flow-manager{background:#191827!important;color:#e8e5f4!important;border-right:1px solid #343247!important}
+.flow-manager-head{background:#191827!important;border-bottom:1px solid #343247!important}
+.flow-manager-head b{color:#eeeaf8!important}
+.flow-manager-item{background:#191827!important;border-color:transparent!important}
+.flow-manager-item:hover{background:#27243a!important}
+.flow-manager-item.selected{background:#30294a!important;border-color:#514477!important}
+.flow-manager-name{color:#eeeaf8!important}
+.flow-manager-item small{color:#aaa5c0!important}
+.flow-manager-delete{background:#211f30!important;border-color:#3c354d!important;color:#e39ba3!important}
+.flow-manager-delete:disabled{background:#211f30!important;color:#817b91!important}
+.flow-manager .icon-btn{background:#28253b!important;border-color:#45405c!important;color:#ddd5ff!important}
