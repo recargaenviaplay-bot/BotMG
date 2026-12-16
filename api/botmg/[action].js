@@ -229,6 +229,11 @@ export default async function handler(req, res) {
             sent = await sendWhatsAppList(reply.chatId, reply.list, replyToMessage)
             interactive = true
           } catch (listError) {
+            // Keep the text fallback, but record WAHA's rejection so the engine/plan/API issue can be identified.
+            console.error('[BOTMG] WAHA sendList failed', {
+              status: listError?.status || null,
+              message: String(listError?.message || 'Unknown sendList error').slice(0, 500),
+            })
             const rows = (reply.list.sections || []).flatMap(section => section.rows || [])
             const fallback = [
               reply.list.description || reply.text || '',
