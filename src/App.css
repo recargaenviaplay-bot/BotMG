@@ -585,3 +585,9 @@
 :root[data-theme="dark"] .blocked-number-remove{border-color:#70414a;color:#ffabb4}
 .settings-panel .settings-footer .btn:disabled{opacity:.6;cursor:wait}
 @media(max-width:520px){.blocked-number-item{min-height:40px;padding:6px 8px}.blocked-number-remove{min-height:26px;padding:0 7px}}
+
+
+/* Estado de gravação: spinner visível e botão bloqueado enquanto o servidor confirma */
+.button-spinner{display:inline-block;width:12px;height:12px;margin-right:7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:botmg-spin .7s linear infinite}
+@keyframes botmg-spin{to{transform:rotate(360deg)}}
+.settings-footer .btn:disabled{opacity:.7;cursor:wait}
