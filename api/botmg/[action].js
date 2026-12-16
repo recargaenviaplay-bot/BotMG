@@ -81,6 +81,40 @@ async function getWhatsAppContactSaved(chatId) {
   }
 }
 
+async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
+  const response = await fetch(`${BASE_URL}/api/sendButtons`, {
+    method: 'POST',
+    headers: {
+      'X-Api-Key': WAHA_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    },
+    body: JSON.stringify({
+      session: WAHA_SESSION,
+      chatId,
+      header: copyButton.title || 'Copiar texto',
+      body: copyButton.description || '',
+      buttons: [{
+        type: 'copy',
+        text: copyButton.buttonText || 'Copiar',
+        copyCode: copyButton.code,
+      }],
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+    signal: AbortSignal.timeout(25000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WAHA.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WAHA respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
 async function sendWhatsAppList(chatId, message, replyTo) {
   const response = await fetch(`${BASE_URL}/api/sendList`, {
     method: 'POST',
@@ -221,7 +255,19 @@ export default async function handler(req, res) {
         let interactive = false
         // Comandos são respostas normais no grupo: não devem citar/encadear a mensagem do gatilho.
         const replyToMessage = reply.isCommand ? undefined : reply.messageId
-        if (reply.list) {
+        if (reply.copyButton) {
+          try {
+            sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
+            interactive = true
+          } catch (copyButtonError) {
+            console.error('[BOTMG] WAHA copy button failed', {
+              status: copyButtonError?.status || null,
+              message: String(copyButtonError?.message || 'Unknown copy button error').slice(0, 500),
+            })
+            const fallback = [reply.text, reply.copyButton.code].filter(Boolean).join('\\n\\n')
+            sent = await sendWhatsAppText(reply.chatId, fallback, replyToMessage)
+          }
+        } else if (reply.list) {
           if (reply.text) {
             sent = await sendWhatsAppText(reply.chatId, reply.text, replyToMessage)
           }
