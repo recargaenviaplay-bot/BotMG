@@ -235,7 +235,7 @@ function App() {
   const [commandImage,setCommandImage] = useState<File|null>(null)
   const [commandImageData,setCommandImageData] = useState('')
   const [commandEnabled,setCommandEnabled] = useState(true)
-  const [settings,setSettings] = useState(()=>{const defaults={welcome:false,away:false,notifications:false,saveContacts:false};try{const saved=localStorage.getItem('botmg-local-preferences-v2');return saved?{...defaults,...JSON.parse(saved)}:defaults}catch{return defaults}})
+  const [settings,setSettings] = useState<{welcome:boolean;away:boolean;notifications:boolean;saveContacts:boolean}>(()=>{const defaults={welcome:false,away:false,notifications:false,saveContacts:false};try{const saved=localStorage.getItem('botmg-local-preferences-v2');return saved?{...defaults,...JSON.parse(saved)}:defaults}catch{return defaults}})
   useEffect(()=>{try{localStorage.setItem('botmg-local-preferences-v2',JSON.stringify(settings))}catch(error){console.error('Não foi possível persistir as preferências locais do BOTMG.',error)}},[settings])
   const [savingPreferences,setSavingPreferences] = useState(false)
   const [settingsTab,setSettingsTab] = useState<'Geral'|'Atendimento'|'Notificações'|'Segurança'>(()=>{const saved=localStorage.getItem('botmg-settings-tab');return saved==='Atendimento'||saved==='Notificações'||saved==='Segurança'?saved:'Geral'})
