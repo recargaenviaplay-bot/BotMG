@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import {
   Activity, ArrowRight, BarChart3, Bell, Bot,
   ChevronRight, Command, FileText,
-  LayoutDashboard, MessageCircle, MoreHorizontal, Plus, Search,
+  LayoutDashboard, MessageCircle, Plus, Search,
   Settings, Workflow,
   X, CheckCircle2, AlertCircle, ShieldCheck, Moon, Sun, Pencil,
   Users, Blocks, SlidersHorizontal, QrCode, Trash2, PanelLeftClose, PanelLeftOpen, UploadCloud
@@ -62,7 +62,6 @@ function App() {
   const [commands,setCommands] = useState<BotCommand[]>(()=>{try{const saved=localStorage.getItem('botmg-commands');return saved?JSON.parse(saved) as BotCommand[]:initialCommands}catch{return initialCommands}})
   useEffect(()=>{localStorage.setItem('botmg-commands',JSON.stringify(commands))},[commands])
   const [editingCommandId,setEditingCommandId] = useState<number|string|null>(null)
-  const [openCommandMenu,setOpenCommandMenu] = useState<number|string|null>(null)
   const [messageTemplates,setMessageTemplates] = useState<MessageTemplate[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-message-templates')||'[]') as MessageTemplate[]}catch{return []}})
   const [templateModal,setTemplateModal] = useState(false)
   const [templateName,setTemplateName] = useState('')
@@ -301,8 +300,8 @@ function App() {
       notify('Não foi possível salvar: '+message)
     }finally{setSavingCommand(false)}
   }
-  const editCommand=(c:BotCommand)=>{setEditingCommandId(c.id);setNewCmd(c.cmd);setNewTitle(c.title);setTriggerType(c.trigger);setResponseTime(c.responseTime||'3 segundos');setResponseText(c.desc);setCommandEnabled(c.status);setSelectedCommandGroups(c.targetGroups||[]);setGroupSearch('');setCommandImageData(c.image||'');setCommandImage(null);setModal(true);setOpenCommandMenu(null)}
-  const deleteCommand=(id:number|string)=>{const item=commands.find(c=>c.id===id);if(!item)return;setOpenCommandMenu(null);setDeleteConfirmation({name:item.title||item.cmd,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextCommands=commands.filter(c=>c.id!==id);try{await persistBotData({commands:nextCommands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}});setCommands(nextCommands);notify('Comando excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o comando do banco.')}}})}
+  const editCommand=(c:BotCommand)=>{setEditingCommandId(c.id);setNewCmd(c.cmd);setNewTitle(c.title);setTriggerType(c.trigger);setResponseTime(c.responseTime||'3 segundos');setResponseText(c.desc);setCommandEnabled(c.status);setSelectedCommandGroups(c.targetGroups||[]);setGroupSearch('');setCommandImageData(c.image||'');setCommandImage(null);setModal(true)}
+  const deleteCommand=(id:number|string)=>{const item=commands.find(c=>c.id===id);if(!item)return;setDeleteConfirmation({name:item.title||item.cmd,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextCommands=commands.filter(c=>c.id!==id);try{await persistBotData({commands:nextCommands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}});setCommands(nextCommands);notify('Comando excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o comando do banco.')}}})}
 
   const page = () => {
     if(active==='Visão geral') return <Dashboard setActive={setActive}/>
