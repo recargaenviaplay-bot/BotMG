@@ -113,6 +113,7 @@ async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
       header: copyButton.title || 'PIX',
       body: copyButton.description || '',
       buttons: [{
+        type: 'copy',
         id: `__NEXOS_PIX__:${metadata}`,
         text: copyButton.buttonText || 'Copiar chave Pix',
         copyCode: code,
