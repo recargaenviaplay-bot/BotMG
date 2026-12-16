@@ -226,6 +226,18 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Webhook não autorizado.' })
       }
       const event = req.body || {}
+      const eventPayload = event?.payload || {}
+      const eventAddresses = [
+        eventPayload.from,
+        eventPayload.chatId,
+        eventPayload.to,
+        eventPayload.remoteJid,
+        eventPayload._data?.key?.remoteJid,
+      ].filter(Boolean).map(value => String(value).toLowerCase())
+      // Status/Stories, canais e broadcasts nunca são destinos nem origem válida do chatbot.
+      if (eventAddresses.some(value => value.includes('@broadcast') || value.includes('@newsletter') || value === 'status@broadcast')) {
+        return res.status(200).json({ accepted: true, ignored: true, reason: 'status_broadcast_not_supported' })
+      }
       // Usa o horário original da mensagem no WhatsApp (não o horário de entrega do webhook),
       // para que até uma eventual repetição atrasada seja descartada após a reativação.
       const rawMessageTimestamp = Number(event?.payload?.timestamp ?? event?.payload?._data?.messageTimestamp)
@@ -245,14 +257,22 @@ export default async function handler(req, res) {
           p_event: event,
         })
         if (groupCommand?.handled) result = groupCommand
-      }
-      if (!result) {
+        else return res.status(200).json({ accepted: true, ignored: true, reason: 'groups_accept_commands_only' })
+      } else if (String(chatId).endsWith('@c.us') || String(chatId).endsWith('@s.whatsapp.net') || String(chatId).endsWith('@lid')) {
         result = await rpc('botmg_process_waha_event', {
           p_code: ACCESS_CODE,
           p_event: { ...event, botmg_contact_is_saved: contactSaved },
         })
+      } else {
+        return res.status(200).json({ accepted: true, ignored: true, reason: 'unsupported_chat_type' })
       }
       const reply = result?.reply
+      const replyChatId = String(reply?.chatId || '').toLowerCase()
+      const replyIsPrivate = replyChatId.endsWith('@c.us') || replyChatId.endsWith('@s.whatsapp.net') || replyChatId.endsWith('@lid')
+      const replyIsAuthorizedGroupCommand = replyChatId.endsWith('@g.us') && reply?.isCommand === true
+      if (replyChatId.includes('@broadcast') || replyChatId.includes('@newsletter') || (!replyIsPrivate && !replyIsAuthorizedGroupCommand)) {
+        return res.status(200).json({ accepted: true, ignored: true, reason: 'outbound_destination_not_allowed' })
+      }
       if (reply?.chatId && (reply?.list || reply?.text || reply?.imageData)) {
         const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
