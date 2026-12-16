@@ -187,10 +187,20 @@ export default async function handler(req, res) {
       const contactSaved = chatId && !isGroup && BASE_URL && WAHA_API_KEY
         ? await getWhatsAppContactSaved(chatId)
         : null
-      const result = await rpc('botmg_process_waha_event', {
-        p_code: ACCESS_CODE,
-        p_event: { ...event, botmg_contact_is_saved: contactSaved },
-      })
+      let result = null
+      if (isGroup) {
+        const groupCommand = await rpc('botmg_process_group_command', {
+          p_code: ACCESS_CODE,
+          p_event: event,
+        })
+        if (groupCommand?.handled) result = groupCommand
+      }
+      if (!result) {
+        result = await rpc('botmg_process_waha_event', {
+          p_code: ACCESS_CODE,
+          p_event: { ...event, botmg_contact_is_saved: contactSaved },
+        })
+      }
       const reply = result?.reply
       if (reply?.chatId && (reply?.list || reply?.text || reply?.imageData)) {
         const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
