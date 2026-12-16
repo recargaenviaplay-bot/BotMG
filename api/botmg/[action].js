@@ -277,12 +277,13 @@ export default async function handler(req, res) {
             sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
             interactive = true
           } catch (copyButtonError) {
-            // Never downgrade a requested native Pix card to plain text.
-            console.error('[BOTMG] WAHA native Pix payment button failed', {
+            // If GOWS does not support the native Pix card, send the configured Pix details as text.
+            console.error('[BOTMG] WAHA native Pix payment button failed; using configured text fallback', {
               status: copyButtonError?.status || null,
               message: String(copyButtonError?.message || 'Unknown native Pix error').slice(0, 500),
             })
-            sent = { nativePixButtonSent: false, error: String(copyButtonError?.message || 'Native Pix send failed').slice(0, 500) }
+            const pixText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code].filter(Boolean).join('\n\n')
+            sent = await sendWhatsAppText(reply.chatId, pixText, replyToMessage)
             interactive = false
           }
         } else if (reply.list) {
