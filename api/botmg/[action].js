@@ -219,9 +219,11 @@ export default async function handler(req, res) {
         }
         let sent
         let interactive = false
+        // Comandos são respostas normais no grupo: não devem citar/encadear a mensagem do gatilho.
+        const replyToMessage = reply.isCommand ? undefined : reply.messageId
         if (reply.list) {
           if (reply.text) {
-            sent = await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
+            sent = await sendWhatsAppText(reply.chatId, reply.text, replyToMessage)
           }
           try {
             const listSent = await sendWhatsAppList(reply.chatId, reply.list)
@@ -230,10 +232,10 @@ export default async function handler(req, res) {
           } catch {
             const rows = (reply.list.sections || []).flatMap(section => section.rows || [])
             const fallback = [reply.list.description, rows.map(row => row.title).join('\\n')].filter(Boolean).join('\\n\\n')
-            sent = await sendWhatsAppText(reply.chatId, fallback, reply.messageId)
+            sent = await sendWhatsAppText(reply.chatId, fallback, replyToMessage)
           }
         } else if (reply.imageData) {
-          sent = await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', reply.messageId)
+          sent = await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', replyToMessage)
         } else {
           sent = await sendWhatsAppText(reply.chatId, reply.text, reply.messageId)
         }
