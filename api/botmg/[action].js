@@ -225,9 +225,18 @@ export default async function handler(req, res) {
           if (reply.text) {
             sent = await sendWhatsAppText(reply.chatId, reply.text, replyToMessage)
           }
-          // Preserve the interactive WhatsApp list. Do not silently downgrade it to plain text.
-          sent = await sendWhatsAppList(reply.chatId, reply.list, replyToMessage)
-          interactive = true
+          try {
+            sent = await sendWhatsAppList(reply.chatId, reply.list, replyToMessage)
+            interactive = true
+          } catch (listError) {
+            const rows = (reply.list.sections || []).flatMap(section => section.rows || [])
+            const fallback = [
+              reply.list.description || reply.text || '',
+              rows.map((row, index) => `${index + 1}. ${row.title}`).join('\\n'),
+              'Responda com o número da opção.'
+            ].filter(Boolean).join('\\n\\n')
+            sent = await sendWhatsAppText(reply.chatId, fallback, replyToMessage)
+          }
         } else if (reply.imageData) {
           sent = await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', replyToMessage)
         } else {
