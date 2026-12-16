@@ -85,7 +85,7 @@ function App() {
   const [groupsError,setGroupsError] = useState('')
   const [groupSearch,setGroupSearch] = useState('')
   const [selectedCommandGroups,setSelectedCommandGroups] = useState<string[]>([])
-  const [waAccessCode,setWaAccessCode] = useState(() => sessionStorage.getItem('botmg-wa-access') || '')
+  const [waAccessCode] = useState(() => sessionStorage.getItem('botmg-wa-access') || '')
   const waRefreshInFlight = useRef(false)
   const [backendReady,setBackendReady] = useState(false)
   const syncQueue = useRef<Promise<void>>(Promise.resolve())
