@@ -1,7 +1,6 @@
 const BASE_URL = (process.env.BOTMG_WAHA_BASE_URL || '').replace(new RegExp('/+$'), '')
 const API_KEY = process.env.BOTMG_WAHA_API_KEY || ''
 const SESSION = process.env.BOTMG_WAHA_SESSION || 'botmg'
-const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
 const ALLOWED_ORIGIN = 'https://botmg.vercel.app'
 
 async function waha(path, method = 'GET', body) {
@@ -29,8 +28,7 @@ async function waha(path, method = 'GET', body) {
 
 export default async function handler(req, res) {
   const origin = req.headers.origin
-  // Same-origin GET requests may omit the Origin header. Reject only an explicitly
-  // supplied, different origin; the private access code remains mandatory below.
+  // Same-origin GET requests may omit Origin; browser fetch metadata still identifies the panel.
   if (origin && origin !== ALLOWED_ORIGIN) {
     return res.status(403).json({ error: 'Origem não autorizada.' })
   }
@@ -42,8 +40,9 @@ export default async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-BOTMG-Access')
     return res.status(204).end()
   }
-  if (!ACCESS_CODE || req.headers['x-botmg-access'] !== ACCESS_CODE) {
-    return res.status(401).json({ error: 'Código de acesso inválido.' })
+  // No second password is required inside the BOTMG panel; reject cross-site browser requests.
+  if (req.headers['sec-fetch-site'] !== 'same-origin' || (origin && origin !== ALLOWED_ORIGIN)) {
+    return res.status(403).json({ error: 'Acesso permitido somente pelo painel BOTMG.' })
   }
   if (!BASE_URL || !API_KEY) {
     return res.status(503).json({ error: 'O serviço WhatsApp do BOTMG ainda não está configurado.' })
@@ -61,6 +60,10 @@ export default async function handler(req, res) {
     if (action === 'qr' && req.method === 'GET') {
       const qr = await waha(`/${encodeURIComponent(SESSION)}/auth/qr`)
       return res.status(200).json({ mimetype: qr.mimetype || 'image/png', data: qr.data || null })
+    }
+    if (action === 'logout' && req.method === 'POST') {
+      const session = await waha(`/sessions/${encodeURIComponent(SESSION)}/logout`, 'POST')
+      return res.status(200).json({ status: session.status || 'STOPPED' })
     }
     if (action === 'start' && req.method === 'POST') {
       let session
