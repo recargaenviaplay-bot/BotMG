@@ -565,3 +565,23 @@
 .commands-page .command-edit-btn{height:30px!important;white-space:nowrap!important}
 .commands-page .command-delete-btn{flex:0 0 30px!important}
 @media(max-width:600px){.commands-page .command-item{height:58px!important;min-height:58px!important;padding:7px 8px!important;gap:7px!important}.commands-page .command-item-meta{gap:7px!important}.commands-page .command-edit-btn{padding:0 7px!important;font-size:9px!important}.commands-page .command-edit-btn svg{display:none!important}}
+
+
+/* Segurança: contatos bloqueados em cards compactos com ação alinhada à direita */
+.blocked-number-entry{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:14px}
+.blocked-number-entry .field-label{display:flex;flex-direction:column;gap:6px}
+.blocked-number-entry .field-label input{width:100%;box-sizing:border-box}
+.blocked-number-entry>.btn{align-self:flex-start;min-height:30px;padding:6px 11px;font-size:10px}
+.blocked-number-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.blocked-number-item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border,#dedbe8);border-radius:8px;background:var(--surface-soft,#faf9fd)}
+.blocked-number-value{display:flex;align-items:center;gap:8px;min-width:0;color:var(--text,#343044)}
+.blocked-number-value svg{flex:0 0 auto;color:#8b70e8}
+.blocked-number-value b{font-size:11px;font-weight:700;letter-spacing:.02em;overflow-wrap:anywhere}
+.blocked-number-remove{flex:0 0 auto;min-height:27px;padding:0 9px;border:1px solid #e7b9bf;border-radius:7px;background:transparent;color:#c34f5b;font-size:9px;font-weight:700;cursor:pointer}
+.blocked-number-remove:hover{background:rgba(195,79,91,.09);border-color:#c34f5b}
+.blocked-number-remove:disabled{opacity:.55;cursor:not-allowed}
+:root[data-theme="dark"] .blocked-number-item{background:#222133;border-color:#39364e}
+:root[data-theme="dark"] .blocked-number-value{color:#eeeaf8}
+:root[data-theme="dark"] .blocked-number-remove{border-color:#70414a;color:#ffabb4}
+.settings-panel .settings-footer .btn:disabled{opacity:.6;cursor:wait}
+@media(max-width:520px){.blocked-number-item{min-height:40px;padding:6px 8px}.blocked-number-remove{min-height:26px;padding:0 7px}}
