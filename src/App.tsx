@@ -234,7 +234,24 @@ function App() {
   const [settings,setSettings] = useState({welcome:true,away:false,notifications:true,saveContacts:true})
   const [settingsTab,setSettingsTab] = useState<'Geral'|'Atendimento'|'Notificações'|'Segurança'>('Geral')
   const [blockedNumberInput,setBlockedNumberInput] = useState('')
-  const addBlockedNumber = () => { const number=blockedNumberInput.replace(/\\D/g,''); if(number.length<8||number.length>15){notify('Informe um número válido com DDI e DDD.');return} setAutomationSettings(v=>({...v,blocked_numbers:Array.from(new Set([...(v.blocked_numbers||[]),number]))}));setBlockedNumberInput('') }
+  const addBlockedNumber = () => {
+    const number = blockedNumberInput.replace(/\D/g, '')
+    if (number.length < 8 || number.length > 15) {
+      notify('Informe um número válido com DDI e DDD.')
+      return
+    }
+    if ((automationSettings.blocked_numbers || []).includes(number)) {
+      setBlockedNumberInput('')
+      notify('Esse número já está na lista de bloqueados.')
+      return
+    }
+    setAutomationSettings(current => ({
+      ...current,
+      blocked_numbers: [...(current.blocked_numbers || []), number],
+    }))
+    setBlockedNumberInput('')
+    notify('Número acrescentado à lista. Clique em Salvar alterações para gravar.')
+  }
   const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2600)}
   const persistBotData = (payload:unknown):Promise<void> => {
     const request = syncQueue.current.then(async () => {
