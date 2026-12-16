@@ -474,11 +474,11 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const persistFlowMutation=async(nextBlocks:FlowBlock[],nextConnections:{from:number;to:number}[])=>{
   if(!accessCode)throw new Error('Conecte o acesso do BOTMG antes de excluir itens do fluxo.')
   const currentStatus=flowList.find(flow=>flow.id===flowId)?.status||'draft'
-  const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:flowId,name:flowTitle,description:'',flow_data:{blocks:nextBlocks,connections:nextConnections},status:currentStatus}})})
+  const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:flowId,name:flowTitle,description:'',flow_data:{blocks:nextBlocks,connections:nextConnections,triggers:flowTriggers},status:currentStatus}})})
   const data=await response.json() as {error?:string;ok?:boolean}
   if(!response.ok||data.ok!==true)throw new Error(data.error||'Não foi possível confirmar a exclusão do item no Supabase.')
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(nextBlocks));localStorage.setItem('botmg-typebot-connections',JSON.stringify(nextConnections));localStorage.setItem('botmg-typebot-title',flowTitle)
-  setBlocks(nextBlocks);setConnections(nextConnections);setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:currentStatus,flow_data:{blocks:nextBlocks,connections:nextConnections}}:flow));setSaved(true)
+  setBlocks(nextBlocks);setConnections(nextConnections);setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:currentStatus,flow_data:{blocks:nextBlocks,connections:nextConnections,triggers:flowTriggers}}:flow));setSaved(true)
  }
  const remove=()=>{if(!current)return;const block=current;askDelete(block.title||block.type,async()=>{try{const nextBlocks=blocks.filter(b=>b.id!==block.id);const nextConnections=connections.filter(c=>c.from!==block.id&&c.to!==block.id);await persistFlowMutation(nextBlocks,nextConnections);setSelected(0);notify('Bloco excluído do fluxo e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o bloco.')}})}
  const startBlockDrag=(e:import("react").PointerEvent<HTMLDivElement>,b:FlowBlock)=>{
@@ -521,12 +521,12 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   if(nextId===flowId)return
   if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e abrir outro fluxo?'))return
   const next=flowList.find(flow=>flow.id===nextId);if(!next)return
-  setFlowId(next.id);setFlowTitle(next.name);const nextBlocks=Array.isArray(next.flow_data?.blocks)?next.flow_data.blocks:defaultBlocks;setBlocks(nextBlocks.some(b=>b.isStart)?nextBlocks:nextBlocks.map((b,i)=>({...b,isStart:i===0})));setConnections(Array.isArray(next.flow_data?.connections)?next.flow_data.connections:[]);setSelected(1);setSaved(true)
+  setFlowId(next.id);setFlowTitle(next.name);const nextBlocks=Array.isArray(next.flow_data?.blocks)?next.flow_data.blocks:defaultBlocks;setBlocks(nextBlocks.some(b=>b.isStart)?nextBlocks:nextBlocks.map((b,i)=>({...b,isStart:i===0})));setConnections(Array.isArray(next.flow_data?.connections)?next.flow_data.connections:[]);const nextTriggers=Array.isArray(next.flow_data?.triggers)?next.flow_data.triggers:[];setFlowTriggers(nextTriggers);setFlowTriggerDraft(nextTriggers.join('\n'));setSelected(1);setSaved(true)
  }
  const createFlow=()=>{
   if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e criar outro fluxo?'))return
   const id=crypto.randomUUID();const name='Novo fluxo '+(flowList.length+1);const fresh=JSON.parse(JSON.stringify(defaultBlocks)) as FlowBlock[]
-  setFlowList(v=>[...v,{id,name,status:'draft',flow_data:{blocks:fresh,connections:[{from:1,to:2}]}}]);setFlowId(id);setFlowTitle(name);setBlocks(fresh);setConnections([{from:1,to:2}]);setSelected(1);setSaved(false);notify('Novo fluxo criado. Dê um nome e salve.')
+  setFlowList(v=>[...v,{id,name,status:'draft',flow_data:{blocks:fresh,connections:[{from:1,to:2}],triggers:[]}}]);setFlowId(id);setFlowTitle(name);setBlocks(fresh);setConnections([{from:1,to:2}]);setFlowTriggers([]);setFlowTriggerDraft('');setSelected(1);setSaved(false);notify('Novo fluxo criado. Dê um nome e salve.')
  }
  const deleteFlow=()=>{
   if(flowId==='botmg-main-flow'){notify('O fluxo principal não pode ser apagado.');return}
