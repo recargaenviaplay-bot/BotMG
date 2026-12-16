@@ -225,15 +225,9 @@ export default async function handler(req, res) {
           if (reply.text) {
             sent = await sendWhatsAppText(reply.chatId, reply.text, replyToMessage)
           }
-          try {
-            const listSent = await sendWhatsAppList(reply.chatId, reply.list)
-            sent = listSent
-            interactive = true
-          } catch {
-            const rows = (reply.list.sections || []).flatMap(section => section.rows || [])
-            const fallback = [reply.list.description, rows.map(row => row.title).join('\\n')].filter(Boolean).join('\\n\\n')
-            sent = await sendWhatsAppText(reply.chatId, fallback, replyToMessage)
-          }
+          // Preserve the interactive WhatsApp list. Do not silently downgrade it to plain text.
+          sent = await sendWhatsAppList(reply.chatId, reply.list, replyToMessage)
+          interactive = true
         } else if (reply.imageData) {
           sent = await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', replyToMessage)
         } else {
