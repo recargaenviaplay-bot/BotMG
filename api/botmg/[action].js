@@ -90,8 +90,10 @@ async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
   const digits = code.replace(/\\D/g, '')
   let keyType = 'EVP'
   if (code.includes('@')) keyType = 'EMAIL'
-  else if (digits.length === 11) keyType = 'CPF'
+  else if (/^\\d{3}\\.?\\d{3}\\.?\\d{3}-\\d{2}$/.test(code)) keyType = 'CPF'
+  else if (/^\\d{2,3}[\\s.-]?\\d{4,5}[-.\\s]?\\d{4}$/.test(code) || /^\\+?55[\\s.-]?\\(?\\d{2}\\)?[\\s.-]?\\d{4,5}[-.\\s]?\\d{4}$/.test(code)) keyType = 'PHONE'
   else if (digits.length === 14) keyType = 'CNPJ'
+  else if (digits.length === 11) keyType = 'CPF'
   else if (digits.length >= 10 && digits.length <= 13) keyType = 'PHONE'
 
   const metadata = Buffer.from(JSON.stringify({
