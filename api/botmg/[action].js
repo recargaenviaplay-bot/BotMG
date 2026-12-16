@@ -82,6 +82,23 @@ async function getWhatsAppContactSaved(chatId) {
 }
 
 async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
+  // Nexos WAHA NOWEB patch: __NEXOS_PIX__ is intercepted inside
+  // sendButtonMessage and converted to WhatsApp native payment_info/pix_static_code.
+  const code = String(copyButton.code || '').trim()
+  if (!code) throw new Error('A chave Pix do botão está vazia.')
+
+  const digits = code.replace(/\\D/g, '')
+  let keyType = 'EVP'
+  if (code.includes('@')) keyType = 'EMAIL'
+  else if (digits.length === 11) keyType = 'CPF'
+  else if (digits.length === 14) keyType = 'CNPJ'
+  else if (digits.length >= 10 && digits.length <= 13) keyType = 'PHONE'
+
+  const metadata = Buffer.from(JSON.stringify({
+    keyType,
+    receiverName: String(copyButton.title || 'PIX').trim() || 'PIX',
+  })).toString('base64url')
+
   const response = await fetch(`${BASE_URL}/api/sendButtons`, {
     method: 'POST',
     headers: {
@@ -93,12 +110,12 @@ async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
     body: JSON.stringify({
       session: WAHA_SESSION,
       chatId,
-      header: copyButton.title || 'Copiar texto',
+      header: copyButton.title || 'PIX',
       body: copyButton.description || '',
       buttons: [{
-        type: 'copy',
-        text: copyButton.buttonText || 'Copiar',
-        copyCode: copyButton.code,
+        id: `__NEXOS_PIX__:${metadata}`,
+        text: copyButton.buttonText || 'Copiar chave Pix',
+        copyCode: code,
       }],
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
@@ -260,12 +277,13 @@ export default async function handler(req, res) {
             sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
             interactive = true
           } catch (copyButtonError) {
-            console.error('[BOTMG] WAHA copy button failed', {
+            // Never downgrade a requested native Pix card to plain text.
+            console.error('[BOTMG] WAHA native Pix payment button failed', {
               status: copyButtonError?.status || null,
-              message: String(copyButtonError?.message || 'Unknown copy button error').slice(0, 500),
+              message: String(copyButtonError?.message || 'Unknown native Pix error').slice(0, 500),
             })
-            const fallback = [reply.text, reply.copyButton.code].filter(Boolean).join('\\n\\n')
-            sent = await sendWhatsAppText(reply.chatId, fallback, replyToMessage)
+            sent = { nativePixButtonSent: false, error: String(copyButtonError?.message || 'Native Pix send failed').slice(0, 500) }
+            interactive = false
           }
         } else if (reply.list) {
           if (reply.text) {
