@@ -548,3 +548,20 @@
  .command-edit-btn svg{display:none}
  .command-delete-btn{width:28px}
 }
+
+
+/* Correção definitiva: cards de comandos em linhas curtas, sem prévia do texto longo */
+.commands-page .command-list{display:flex!important;flex-direction:column!important;gap:8px!important}
+.commands-page .command-item{display:flex!important;flex-direction:row!important;align-items:center!important;min-height:58px!important;height:58px!important;padding:8px 12px!important;gap:12px!important;overflow:hidden!important}
+.commands-page .command-item-main{display:flex!important;flex:1 1 auto!important;min-width:0!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;overflow:hidden!important}
+.commands-page .command-item-name{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important;flex-wrap:nowrap!important}
+.commands-page .command-item-name>b{font-size:12px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.commands-page .command-item-name code{flex:0 0 auto!important;font-size:9px!important;padding:3px 6px!important}
+.commands-page .command-item-meta{display:flex!important;align-items:center!important;gap:12px!important;min-width:0!important;color:var(--muted)!important;font-size:9px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important}
+.commands-page .command-item-meta span{overflow:hidden!important;text-overflow:ellipsis!important}
+.commands-page .command-item-main p,.commands-page .command-item-main>small{display:none!important}
+.commands-page .command-item-main>.command-saved-groups{display:none!important}
+.commands-page .command-item>.switch{flex:0 0 48px!important}
+.commands-page .command-edit-btn{height:30px!important;white-space:nowrap!important}
+.commands-page .command-delete-btn{flex:0 0 30px!important}
+@media(max-width:600px){.commands-page .command-item{height:58px!important;min-height:58px!important;padding:7px 8px!important;gap:7px!important}.commands-page .command-item-meta{gap:7px!important}.commands-page .command-edit-btn{padding:0 7px!important;font-size:9px!important}.commands-page .command-edit-btn svg{display:none!important}}
