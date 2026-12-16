@@ -432,7 +432,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const currentStatus=flowList.find(flow=>flow.id===flowId)?.status||'draft'
   const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:flowId,name:flowTitle,description:'',flow_data:{blocks:nextBlocks,connections:nextConnections},status:currentStatus}})})
   const data=await response.json() as {error?:string;ok?:boolean}
-  if(!response.ok)throw new Error(data.error||'Não foi possível excluir o item do fluxo no Supabase.')
+  if(!response.ok||data.ok!==true)throw new Error(data.error||'Não foi possível confirmar a exclusão do item no Supabase.')
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(nextBlocks));localStorage.setItem('botmg-typebot-connections',JSON.stringify(nextConnections));localStorage.setItem('botmg-typebot-title',flowTitle)
   setBlocks(nextBlocks);setConnections(nextConnections);setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:currentStatus,flow_data:{blocks:nextBlocks,connections:nextConnections}}:flow));setSaved(true)
  }
@@ -486,10 +486,11 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  }
  const deleteFlow=()=>{
   if(flowId==='botmg-main-flow'){notify('O fluxo principal não pode ser apagado.');return}
+  if(!accessCode){notify('Conecte o acesso do BOTMG antes de excluir um fluxo.');return}
   const target=flowList.find(flow=>flow.id===flowId);if(!target)return
   askDelete(target.name,async()=>{
-   if(accessCode){try{const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({deleteFlowId:flowId})});const data=await response.json() as {error?:string};if(!response.ok)throw new Error(data.error||'Não foi possível apagar o fluxo no servidor.')}catch(error){notify(error instanceof Error?error.message:'Falha ao apagar o fluxo.');return}}
-   const remaining=flowList.filter(flow=>flow.id!==flowId);setFlowList(remaining);const next=remaining.find(flow=>flow.status==='active')||remaining[0];if(next){setFlowId(next.id);setFlowTitle(next.name);setBlocks(next.flow_data.blocks||defaultBlocks);setConnections(next.flow_data.connections||[]);setSaved(true)}else{setBlocks(defaultBlocks);setConnections([{from:1,to:2}]);setFlowTitle('Atendimento automático BOTMG');setFlowId('botmg-main-flow');setSaved(false)}notify('Fluxo apagado.')
+   try{const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({deleteFlowId:flowId})});const data=await response.json() as {error?:string;ok?:boolean};if(!response.ok||data.ok!==true)throw new Error(data.error||'Não foi possível confirmar a exclusão do fluxo no Supabase.')}catch(error){notify(error instanceof Error?error.message:'Falha ao apagar o fluxo.');return}
+   const remaining=flowList.filter(flow=>flow.id!==flowId);setFlowList(remaining);const next=remaining.find(flow=>flow.status==='active')||remaining[0];if(next){setFlowId(next.id);setFlowTitle(next.name);setBlocks(next.flow_data.blocks||defaultBlocks);setConnections(next.flow_data.connections||[]);setSaved(true)}else{setBlocks(defaultBlocks);setConnections([{from:1,to:2}]);setFlowTitle('Atendimento automático BOTMG');setFlowId('botmg-main-flow');setSaved(false)}notify('Fluxo apagado do BOTMG e do Supabase.')
   })
  }
  const goToStart=()=>{
