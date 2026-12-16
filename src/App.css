@@ -483,3 +483,40 @@
 :root[data-theme="dark"] .command-groups-search input,:root[data-theme="dark"] .command-groups-list .command-group-option{color:#eeeaf8!important}
 :root[data-theme="dark"] .command-groups-list .command-group-option{border-color:#343348}
 @media(max-width:600px){.command-groups-heading{align-items:flex-start}.command-groups-heading small{max-width:240px}}
+
+
+/* BOTMG Typebot: manter o inspetor de blocos no tema escuro */
+:root[data-theme="dark"] .block-inspector{
+  background:#1b1b29!important;
+  border-left-color:#303044!important;
+  color:#e8e7f1!important;
+}
+:root[data-theme="dark"] .block-inspector>.inspector-heading{
+  background:#222233!important;
+  border-bottom-color:#343348!important;
+}
+:root[data-theme="dark"] .block-inspector .inspector-block-title{
+  background:#222233!important;
+  border-color:#3b394f!important;
+}
+:root[data-theme="dark"] .block-inspector .field-label,
+:root[data-theme="dark"] .block-inspector .options-title,
+:root[data-theme="dark"] .block-inspector .inspector-meta{
+  color:#b0aec2!important;
+}
+:root[data-theme="dark"] .block-inspector .field-label input,
+:root[data-theme="dark"] .block-inspector .field-label textarea,
+:root[data-theme="dark"] .block-inspector .field-label select,
+:root[data-theme="dark"] .block-inspector .option-line input{
+  background:#222233!important;
+  border-color:#3b394f!important;
+  color:#eeeaf8!important;
+}
+:root[data-theme="dark"] .block-inspector .inspector-meta{
+  background:#222233!important;
+  border:1px solid #343348!important;
+}
+:root[data-theme="dark"] .block-inspector .inspector-meta b,
+:root[data-theme="dark"] .block-inspector .inspector-block-title b{
+  color:#eeeaf8!important;
+}
