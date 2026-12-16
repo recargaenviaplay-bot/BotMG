@@ -398,6 +398,9 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const [showPalette,setShowPalette]=useState(false)
  const [blockPicker,setBlockPicker]=useState<{sourceId?:number;optionIndex?:number}|null>(null)
  const [flowTitle,setFlowTitle]=useState(()=>localStorage.getItem('botmg-typebot-title')||'Atendimento automático BOTMG')
+ const [flowTriggers,setFlowTriggers]=useState<string[]>([])
+ const [flowTriggerDraft,setFlowTriggerDraft]=useState('')
+ const [savingFlowSettings,setSavingFlowSettings]=useState(false)
  const [flowSettingsOpen,setFlowSettingsOpen]=useState(false)
  const [flowSettingsDraft,setFlowSettingsDraft]=useState<AutomationSettings>(automationSettings)
  const [pendingDelete,setPendingDelete]=useState<{name:string;action:()=>void}|null>(null)
@@ -411,6 +414,9 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const loadedBlocks=Array.isArray(chosen.flow_data?.blocks)&&chosen.flow_data.blocks.length?chosen.flow_data.blocks:defaultBlocks
   setBlocks(loadedBlocks.some(b=>b.isStart)?loadedBlocks:loadedBlocks.map((b,i)=>({...b,isStart:i===0})))
   setConnections(Array.isArray(chosen.flow_data?.connections)?chosen.flow_data.connections:[])
+  const loadedTriggers=Array.isArray(chosen.flow_data?.triggers)?chosen.flow_data.triggers:[]
+  setFlowTriggers(loadedTriggers)
+  setFlowTriggerDraft(loadedTriggers.join('\n'))
   setFlowTitle(chosen.name||'Fluxo de atendimento')
   setSaved(true)
  },[serverFlows])
@@ -546,6 +552,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   requestAnimationFrame(()=>el.scrollTo({left:Math.max(0,minX*scale-(el.clientWidth-width*scale)/2),top:Math.max(0,minY*scale-(el.clientHeight-height*scale)/2),behavior:'smooth'}))
  }
  const saveFlow=async(publish=false)=>{
+  const normalizedTriggers=Array.from(new Set(flowTriggerDraft.split(/\r?\n|,/).map(value=>value.trim()).filter(Boolean)))
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(blocks))
   localStorage.setItem('botmg-typebot-connections',JSON.stringify(connections))
   localStorage.setItem('botmg-typebot-title',flowTitle)
@@ -553,13 +560,14 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
    try{
     const currentStatus=flowList.find(flow=>flow.id===flowId)?.status||'draft'
     const nextStatus=publish?'active':currentStatus
-    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:flowId,name:flowTitle,description:'',flow_data:{blocks,connections},status:nextStatus}})})
+    const response=await fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},body:JSON.stringify({flow:{id:flowId,name:flowTitle,description:'',flow_data:{blocks,connections,triggers:normalizedTriggers},status:nextStatus}})})
     const data=await response.json() as {error?:string}
     if(!response.ok)throw new Error(data.error||'Não foi possível sincronizar o fluxo com o servidor.')
-    setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:nextStatus,flow_data:{blocks,connections}}:{...flow,status:publish?'draft':flow.status}))
+    setFlowList(v=>v.map(flow=>flow.id===flowId?{...flow,name:flowTitle,status:nextStatus,flow_data:{blocks,connections,triggers:normalizedTriggers}}:{...flow,status:flow.status}))
     notify(publish?'Fluxo publicado e ativo no servidor BOTMG.':'Fluxo salvo no servidor BOTMG.')
    }catch(error){notify(error instanceof Error?error.message:'Falha ao sincronizar o fluxo.');return}
   }else{notify('Fluxo salvo localmente. Acesse o WhatsApp para liberar a publicação no servidor.')}
+  setFlowTriggers(normalizedTriggers);setFlowTriggerDraft(normalizedTriggers.join('\n'))
   setSaved(true)
  }
  const startTest=()=>{const start=blocks.find(b=>b.isStart)||blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
