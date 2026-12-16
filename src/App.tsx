@@ -553,6 +553,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  }
  const saveFlow=async(publish=false)=>{
   const normalizedTriggers=Array.from(new Set(flowTriggerDraft.split(/\r?\n|,/).map(value=>value.trim()).filter(Boolean)))
+  if(publish&&flowId!=='botmg-main-flow'&&normalizedTriggers.length===0){notify('Defina ao menos um gatilho antes de publicar este fluxo.');return false}
   localStorage.setItem('botmg-typebot-blocks',JSON.stringify(blocks))
   localStorage.setItem('botmg-typebot-connections',JSON.stringify(connections))
   localStorage.setItem('botmg-typebot-title',flowTitle)
