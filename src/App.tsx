@@ -99,7 +99,7 @@ function App() {
     setBackendReady(false)
     fetch('/api/botmg/snapshot',{cache:'no-store',headers:{'X-BOTMG-Access':waAccessCode}})
       .then(async response => {
-        const data = await response.json() as {commands?:BotCommand[];templates?:MessageTemplate[];flows?:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[];settings?:Partial<AutomationSettings>;error?:string}
+        const data = await response.json() as {commands?:BotCommand[];templates?:MessageTemplate[];flows?:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[];triggers?:string[]};status:string}[];settings?:Partial<AutomationSettings>;error?:string}
         if (!response.ok) throw new Error(data.error || 'Não foi possível carregar os dados do servidor BOTMG.')
         if (!active) return
         const loadedCommands=Array.isArray(data.commands)?data.commands:[]
