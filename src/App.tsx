@@ -57,6 +57,7 @@ function App() {
   const [search,setSearch] = useState('')
   const [toast,setToast] = useState('')
   const [modal,setModal] = useState(false)
+  const [savingCommand,setSavingCommand] = useState(false)
   const [waStatus,setWaStatus] = useState('UNKNOWN')
   const [waQr,setWaQr] = useState<string|null>(null)
   const [waBusy,setWaBusy] = useState(false)
@@ -70,6 +71,7 @@ function App() {
   const [waAccessCode,setWaAccessCode] = useState(() => sessionStorage.getItem('botmg-wa-access') || '')
   const [waUnlocked,setWaUnlocked] = useState(false)
   const [backendReady,setBackendReady] = useState(false)
+  const syncQueue = useRef<Promise<void>>(Promise.resolve())
   const [automationSettings,setAutomationSettings] = useState<AutomationSettings>(DEFAULT_AUTOMATION_SETTINGS)
   const [serverFlows,setServerFlows] = useState<{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[]>([])
   useEffect(() => {
@@ -98,12 +100,8 @@ function App() {
   useEffect(() => {
     if (!backendReady || !waAccessCode) return
     const payload = {commands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}}
-    fetch('/api/botmg/sync',{method:'POST',headers:{'Content-Type':'application/json','X-BOTMG-Access':waAccessCode},body:JSON.stringify(payload)})
-      .then(async response => {
-        const data = await response.json().catch(() => ({})) as {error?:string}
-        if (!response.ok) throw new Error(data.error || 'O servidor recusou salvar as alterações.')
-        setWaError('')
-      })
+    void persistBotData(payload)
+      .then(() => setWaError(''))
       .catch(error => {
         const message = error instanceof Error ? error.message : 'Não foi possível sincronizar as alterações com o servidor BOTMG.'
         setWaError(message)
@@ -204,6 +202,20 @@ function App() {
   const [commandEnabled,setCommandEnabled] = useState(true)
   const [settings,setSettings] = useState({welcome:true,away:false,notifications:true,saveContacts:true})
   const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2600)}
+  const persistBotData = (payload:unknown):Promise<void> => {
+    const request = syncQueue.current.then(async () => {
+      const response = await fetch('/api/botmg/sync',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-BOTMG-Access':waAccessCode},
+        body:JSON.stringify(payload)
+      })
+      const data = await response.json().catch(() => ({})) as {error?:string;ok?:boolean}
+      if (!response.ok) throw new Error(data.error || 'O servidor recusou salvar as alterações.')
+      if (data.ok !== true) throw new Error(data.error || 'O servidor não confirmou a gravação no banco de dados.')
+    })
+    syncQueue.current = request.catch(() => {})
+    return request
+  }
   const title = active === 'Visão geral' ? 'Visão geral' : active
   const subtitle:Record<Section,string> = {
     'Visão geral':'Acompanhe sua operação e continue de onde parou.',
@@ -217,7 +229,26 @@ function App() {
   const saveMessageTemplate=()=>{if(!templateName.trim()||(!templateCaption.trim()&&!templateImage)){notify('Informe um nome e uma legenda ou imagem.');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:templateName.trim(),caption:templateCaption,image:templateImage,category:''}]);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo salvo na biblioteca!')}
   const removeMessageTemplate=(id:string)=>setMessageTemplates(v=>v.filter(t=>t.id!==id))
   const resetCommandForm=()=>{setNewCmd('');setNewTitle('');setTriggerType('Palavra ou mensagem exata');setResponseTime('3 segundos');setResponseText('');setCommandImage(null);setCommandImageData('');setCommandEnabled(true);setSelectedCommandGroups([]);setGroupSearch('');setEditingCommandId(null)}
-  const addCommand=()=>{if(!newCmd.trim()||!newTitle.trim()||!responseText.trim()){notify('Preencha o nome, o gatilho e a resposta.');return}const item:BotCommand={id:editingCommandId??Date.now(),cmd:(newCmd.trim().startsWith('/')||newCmd.trim().startsWith('#'))?newCmd.trim():'#'+newCmd.trim(),title:newTitle.trim(),desc:responseText.trim(),status:commandEnabled,trigger:triggerType,responseTime,image:commandImageData,targetGroups:selectedCommandGroups};setCommands(v=>editingCommandId===null?[...v,item]:v.map(c=>c.id===editingCommandId?item:c));resetCommandForm();setModal(false);notify(editingCommandId===null?'Comando salvo com sucesso':'Comando atualizado com sucesso')}
+  const addCommand=async()=>{
+    if(!newCmd.trim()||!newTitle.trim()||!responseText.trim()){notify('Preencha o nome, o gatilho e a resposta.');return}
+    if(!waAccessCode||!backendReady){notify('Aguarde a conexão com o banco BOTMG antes de salvar.');return}
+    if(savingCommand)return
+    const item:BotCommand={id:editingCommandId??Date.now(),cmd:(newCmd.trim().startsWith('/')||newCmd.trim().startsWith('#'))?newCmd.trim():'#'+newCmd.trim(),title:newTitle.trim(),desc:responseText.trim(),status:commandEnabled,trigger:triggerType,responseTime,image:commandImageData,targetGroups:selectedCommandGroups}
+    const nextCommands=editingCommandId===null?[...commands,item]:commands.map(c=>c.id===editingCommandId?item:c)
+    setSavingCommand(true)
+    try{
+      await persistBotData({commands:nextCommands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}})
+      setCommands(nextCommands)
+      setWaError('')
+      resetCommandForm()
+      setModal(false)
+      notify(editingCommandId===null?'Comando gravado no banco com sucesso':'Alterações gravadas no banco com sucesso')
+    }catch(error){
+      const message=error instanceof Error?error.message:'Falha ao gravar o comando no banco BOTMG.'
+      setWaError(message)
+      notify('Não foi possível salvar: '+message)
+    }finally{setSavingCommand(false)}
+  }
   const editCommand=(c:BotCommand)=>{setEditingCommandId(c.id);setNewCmd(c.cmd);setNewTitle(c.title);setTriggerType(c.trigger);setResponseTime(c.responseTime||'3 segundos');setResponseText(c.desc);setCommandEnabled(c.status);setSelectedCommandGroups(c.targetGroups||[]);setGroupSearch('');setCommandImageData(c.image||'');setCommandImage(null);setModal(true);setOpenCommandMenu(null)}
   const deleteCommand=(id:number|string)=>{setCommands(v=>v.filter(c=>c.id!==id));setOpenCommandMenu(null);notify('Comando apagado')}
 
@@ -241,7 +272,7 @@ function App() {
   </div>
   <div className="command-groups-foot">{selectedCommandGroups.length} grupo(s) selecionado(s) · {whatsappGroups.length} grupo(s) encontrados</div>
   {groupsError&&<small className="command-groups-error">{groupsError}</small>}
-</section><label>Resposta em texto / legenda da imagem<textarea rows={5} placeholder="Digite a mensagem que será enviada quando o comando for acionado..." value={responseText} onChange={e=>setResponseText(e.target.value)}/></label><label>Imagem (opcional)<div className="upload-dropzone" onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-over')}} onDragLeave={e=>e.currentTarget.classList.remove('drag-over')} onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-over');const f=e.dataTransfer.files?.[0];if(f&&f.type.startsWith('image/')){setCommandImage(f);const reader=new FileReader();reader.onload=()=>setCommandImageData(String(reader.result||''));reader.readAsDataURL(f)}}}><input className="upload-hidden-input" type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0]||null;setCommandImage(f);if(f){const reader=new FileReader();reader.onload=()=>setCommandImageData(String(reader.result||''));reader.readAsDataURL(f)}}}/><UploadCloud size={25}/><b>Arraste uma imagem até aqui</b><span>ou clique para escolher um arquivo do computador</span><small>Imagens de qualquer dimensão</small></div>{commandImage&&<small className="selected-file">{commandImage.name}</small>}{commandImageData&&!commandImage&&<small className="selected-file">Imagem já cadastrada</small>}</label><label className="command-active"><input type="checkbox" checked={commandEnabled} onChange={e=>setCommandEnabled(e.target.checked)}/> Comando ativo</label><div className="modal-actions"><button className="btn outline" onClick={()=>{setModal(false);resetCommandForm()}}>Cancelar</button><button className="btn primary" onClick={addCommand}><CheckCircle2 size={15}/> {editingCommandId===null?'Salvar comando':'Salvar alterações'}</button></div></div></div>}{templateModal&&<div className="modal-backdrop" onClick={()=>setTemplateModal(false)}><div className="modal command-modal template-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><h3>Novo modelo de mensagem</h3><p>Salve uma imagem com a legenda para reutilizar nos fluxos.</p></div><button className="icon-btn" onClick={()=>setTemplateModal(false)}><X size={18}/></button></div><label>Nome do modelo<input value={templateName} onChange={e=>setTemplateName(e.target.value)} placeholder="Ex.: Divulgação de oferta"/></label><label>Legenda<textarea rows={5} value={templateCaption} onChange={e=>setTemplateCaption(e.target.value)} placeholder="Escreva a legenda que acompanhará a imagem..."/></label><label>Imagem (opcional)<div className="upload-dropzone" onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-over')}} onDragLeave={e=>e.currentTarget.classList.remove('drag-over')} onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-over');const file=e.dataTransfer.files?.[0];if(file&&file.type.startsWith('image/')){setTemplateImageName(file.name);const reader=new FileReader();reader.onload=()=>setTemplateImage(String(reader.result||''));reader.readAsDataURL(file)}}}><input className="upload-hidden-input" type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(!file)return;setTemplateImageName(file.name);const reader=new FileReader();reader.onload=()=>setTemplateImage(String(reader.result||''));reader.readAsDataURL(file)}}/><UploadCloud size={25}/><b>Arraste uma imagem até aqui</b><span>ou clique para escolher um arquivo do computador</span><small>Imagens de qualquer dimensão</small></div>{templateImageName&&<small className="selected-file">{templateImageName}</small>}</label>{templateImage&&<img className="template-upload-preview" src={templateImage} alt="Prévia da imagem selecionada"/>}<div className="modal-actions"><button className="btn outline" onClick={()=>setTemplateModal(false)}>Cancelar</button><button className="btn primary" onClick={saveMessageTemplate}><CheckCircle2 size={15}/> Salvar modelo</button></div></div></div>}{toast&&<div className="toast"><CheckCircle2 size={17}/>{toast}</div>}</div>
+</section><label>Resposta em texto / legenda da imagem<textarea rows={5} placeholder="Digite a mensagem que será enviada quando o comando for acionado..." value={responseText} onChange={e=>setResponseText(e.target.value)}/></label><label>Imagem (opcional)<div className="upload-dropzone" onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-over')}} onDragLeave={e=>e.currentTarget.classList.remove('drag-over')} onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-over');const f=e.dataTransfer.files?.[0];if(f&&f.type.startsWith('image/')){setCommandImage(f);const reader=new FileReader();reader.onload=()=>setCommandImageData(String(reader.result||''));reader.readAsDataURL(f)}}}><input className="upload-hidden-input" type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0]||null;setCommandImage(f);if(f){const reader=new FileReader();reader.onload=()=>setCommandImageData(String(reader.result||''));reader.readAsDataURL(f)}}}/><UploadCloud size={25}/><b>Arraste uma imagem até aqui</b><span>ou clique para escolher um arquivo do computador</span><small>Imagens de qualquer dimensão</small></div>{commandImage&&<small className="selected-file">{commandImage.name}</small>}{commandImageData&&!commandImage&&<small className="selected-file">Imagem já cadastrada</small>}</label><label className="command-active"><input type="checkbox" checked={commandEnabled} onChange={e=>setCommandEnabled(e.target.checked)}/> Comando ativo</label><div className="modal-actions"><button className="btn outline" onClick={()=>{setModal(false);resetCommandForm()}}>Cancelar</button><button className="btn primary" onClick={addCommand} disabled={savingCommand||!backendReady}><CheckCircle2 size={15}/> {savingCommand?'Salvando...':editingCommandId===null?'Salvar comando':'Salvar alterações'}</button></div></div></div>}{templateModal&&<div className="modal-backdrop" onClick={()=>setTemplateModal(false)}><div className="modal command-modal template-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><h3>Novo modelo de mensagem</h3><p>Salve uma imagem com a legenda para reutilizar nos fluxos.</p></div><button className="icon-btn" onClick={()=>setTemplateModal(false)}><X size={18}/></button></div><label>Nome do modelo<input value={templateName} onChange={e=>setTemplateName(e.target.value)} placeholder="Ex.: Divulgação de oferta"/></label><label>Legenda<textarea rows={5} value={templateCaption} onChange={e=>setTemplateCaption(e.target.value)} placeholder="Escreva a legenda que acompanhará a imagem..."/></label><label>Imagem (opcional)<div className="upload-dropzone" onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag-over')}} onDragLeave={e=>e.currentTarget.classList.remove('drag-over')} onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove('drag-over');const file=e.dataTransfer.files?.[0];if(file&&file.type.startsWith('image/')){setTemplateImageName(file.name);const reader=new FileReader();reader.onload=()=>setTemplateImage(String(reader.result||''));reader.readAsDataURL(file)}}}><input className="upload-hidden-input" type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(!file)return;setTemplateImageName(file.name);const reader=new FileReader();reader.onload=()=>setTemplateImage(String(reader.result||''));reader.readAsDataURL(file)}}/><UploadCloud size={25}/><b>Arraste uma imagem até aqui</b><span>ou clique para escolher um arquivo do computador</span><small>Imagens de qualquer dimensão</small></div>{templateImageName&&<small className="selected-file">{templateImageName}</small>}</label>{templateImage&&<img className="template-upload-preview" src={templateImage} alt="Prévia da imagem selecionada"/>}<div className="modal-actions"><button className="btn outline" onClick={()=>setTemplateModal(false)}>Cancelar</button><button className="btn primary" onClick={saveMessageTemplate}><CheckCircle2 size={15}/> Salvar modelo</button></div></div></div>}{toast&&<div className="toast"><CheckCircle2 size={17}/>{toast}</div>}</div>
 }
 
 type BlockType = 'Mensagem'|'Mensagem pronta'|'Modelo de mensagem'|'Botões'|'Menu / Lista'|'Imagem'|'Vídeo'|'Áudio'|'Arquivo'|'Link'|'Copiar texto'|'Espera'|'Teste automático'|'Teste GOAT'|'Teste P2Cine'|'Teste NIX'
