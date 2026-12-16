@@ -397,10 +397,10 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   update({options:opts,...(current.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})})
  }
  const makeBlock=(type:BlockType,x:number,y:number,id=Date.now()+Math.floor(Math.random()*1000)):FlowBlock=>{
-  const body=type==='Menu / Lista'?'Consultar planos\nFalar com suporte':type==='Botões'?'Sim\nNão':type==='Espera'?'Aguardar 5 segundos':type==='Modelo de mensagem'?'Selecione um modelo salvo.':'Digite o conteúdo desta etapa.'
+  const body=type==='Menu / Lista'?'Consultar planos\nFalar com suporte':type==='Botões'?'Sim\nNão':type==='Espera'?' ':type==='Modelo de mensagem'?'Selecione um modelo salvo.':'Digite o conteúdo desta etapa.'
   const labels=body.split('\n').filter(Boolean)
   const options=type==='Menu / Lista'||type==='Botões'?labels.map((label,i)=>({id:'opt-'+i,label,action:'block' as FlowAction})):undefined
-  return {id,type,x,y,title:type,body,options,...(type==='Espera'?{waitSeconds:5}:{})}
+  return {id,type,x,y,title:type==='Espera'?'':type,body:type==='Espera'?'':body,options,...(type==='Espera'?{waitSeconds:5}:{})}
  }
  const addBlock=(type:BlockType,x?:number,y?:number)=>{
   const el=canvasRef.current;const scale=zoom/100
@@ -569,7 +569,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
    </div></div>
    {current&&<aside className="block-inspector"><div className="inspector-heading"><div><b>Editar bloco</b><small>{current?'Configure o conteúdo e o destino de cada opção.':'Selecione um bloco no mapa.'}</small></div>{current&&<button className="icon-btn" onClick={()=>setSelected(0)}><X size={16}/></button>}</div>
     {current?<><div className="inspector-block-title"><span className="palette-symbol">{blockIcons[current.type]}</span><div><small>B{blocks.findIndex(b=>b.id===current.id)+1}</small><b>{current.type}</b></div><button className="delete-block" onClick={remove}><Trash2 size={15}/></button></div>
-     <label className="field-label">Nome do bloco<input value={current.title} onChange={e=>update({title:e.target.value})}/></label>
+     {current.type!=='Espera'&&<><label className="field-label">Nome do bloco<input value={current.title} onChange={e=>update({title:e.target.value})}/></label>
      <label className="field-label">Conteúdo / mensagem<textarea rows={4} value={current.body} onChange={e=>update({body:e.target.value,options:current.type==='Botões'?e.target.value.split('\n').map((label,i)=>({...optionsOf(current)[i],id:optionsOf(current)[i]?.id||'opt-'+i,label})):current.options})}/></label>
      {current.type==='Modelo de mensagem'&&<div className="inspector-options"><div className="options-title">Biblioteca de modelos</div>{templates.length===0?<p className="muted">Ainda não há modelos salvos. Crie um na seção Modelos.</p>:<><select className="template-picker" value={current.templateId||''} onChange={e=>applyTemplate(e.target.value)}><option value="">Selecione um modelo...</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>{current.templateId&&templates.find(t=>t.id===current.templateId)?.image&&<img className="inspector-template-image" src={templates.find(t=>t.id===current.templateId)?.image} alt="Prévia do modelo"/>}<small>Legenda: {templates.find(t=>t.id===current.templateId)?.caption||'—'}</small></>}</div>}
      {current.type==='Menu / Lista'&&<><label className="field-label">Texto do botão de opções<input value={current.listButton||''} placeholder="Ex.: Clique aqui" onChange={e=>update({listButton:e.target.value})}/></label><label className="field-label">Cabeçalho das opções (opcional)<input value={current.listHeader||''} placeholder="Deixe vazio para não exibir" onChange={e=>update({listHeader:e.target.value})}/></label></>}
@@ -584,7 +584,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
       </div>)}
       {current.type==='Botões'&&<small className="muted">Limite de até 3 botões por mensagem. Cada botão pode seguir um caminho diferente.</small>}
      </div>}
-     {current.type==='Espera'&&<label className="field-label">Tempo de espera (segundos)<input type="number" min="1" max="10" value={current.waitSeconds??5} onChange={e=>update({waitSeconds:Math.max(1,Math.min(10,Number(e.target.value)||1)),body:'Aguardar '+Math.max(1,Math.min(10,Number(e.target.value)||1))+' segundos'})}/></label>}<div className="inspector-meta"><span>Posição no mapa</span><b>X: {Math.round(current.x)} · Y: {Math.round(current.y)}</b></div><button className={'btn full '+(current.isStart?'primary':'outline')} onClick={()=>setAsStart(current.id)}>{current.isStart?'✓ Esta é a mensagem inicial':'⌂ Definir como mensagem inicial'}</button>
+     </>}{current.type==='Espera'&&<label className="field-label">Tempo de espera (segundos)<input type="number" min="1" max="10" value={current.waitSeconds??5} onChange={e=>update({waitSeconds:Math.max(1,Math.min(10,Number(e.target.value)||1))})}/></label>}{current.type!=='Espera'&&<><div className="inspector-meta"><span>Posição no mapa</span><b>X: {Math.round(current.x)} · Y: {Math.round(current.y)}</b></div><button className={'btn full '+(current.isStart?'primary':'outline')} onClick={()=>setAsStart(current.id)}>{current.isStart?'✓ Esta é a mensagem inicial':'⌂ Definir como mensagem inicial'}</button></>}
     </>:<div className="inspector-empty"><Blocks size={27}/><p>Escolha um bloco no mapa para editar o conteúdo, os botões e os destinos.</p></div>}
    </aside>}
   </div>
