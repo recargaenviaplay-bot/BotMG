@@ -27,6 +27,22 @@ const initialCommands: BotCommand[] = [
 type MessageTemplate = {id:string;name:string;caption:string;image:string;category:string}
 type AutomationSettings = {automation_enabled:boolean;response_delay_seconds:number;allow_private:boolean;allow_groups:boolean;reply_saved:boolean;reply_unsaved:boolean}
 const DEFAULT_AUTOMATION_SETTINGS:AutomationSettings = {automation_enabled:true,response_delay_seconds:3,allow_private:true,allow_groups:false,reply_saved:true,reply_unsaved:true}
+async function normalizeWhatsAppImageData(data:string):Promise<string>{
+  if(!data.startsWith('data:image/')||data.startsWith('data:image/jpeg'))return data
+  const img=new Image()
+  await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('Não foi possível converter uma imagem já cadastrada.'));img.src=data})
+  const maxSide=1600
+  const ratio=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight))
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio))
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio))
+  const ctx=canvas.getContext('2d')
+  if(!ctx)throw new Error('Não foi possível preparar a imagem para o WhatsApp.')
+  ctx.fillStyle='#ffffff'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.drawImage(img,0,0,canvas.width,canvas.height)
+  return canvas.toDataURL('image/jpeg',0.84)
+}
 function App() {
   const [active,setActive] = useState<Section>(() => {
     const saved = localStorage.getItem('botmg-active-section')
@@ -84,7 +100,10 @@ function App() {
         const data = await response.json() as {commands?:BotCommand[];templates?:MessageTemplate[];flows?:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[]};status:string}[];settings?:Partial<AutomationSettings>;error?:string}
         if (!response.ok) throw new Error(data.error || 'Não foi possível carregar os dados do servidor BOTMG.')
         if (!active) return
-        setCommands(Array.isArray(data.commands)?data.commands:[])
+        const loadedCommands=Array.isArray(data.commands)?data.commands:[]
+        const normalizedCommands=await Promise.all(loadedCommands.map(async command=>({...command,image:await normalizeWhatsAppImageData(command.image||'')})))
+        if (!active) return
+        setCommands(normalizedCommands)
         setMessageTemplates(Array.isArray(data.templates)?data.templates:[])
         setServerFlows(Array.isArray(data.flows)?data.flows:[])
         setAutomationSettings({...DEFAULT_AUTOMATION_SETTINGS,...(data.settings||{})})
@@ -245,14 +264,12 @@ function App() {
         const ctx=canvas.getContext('2d')
         if(!ctx)throw new Error('Não foi possível preparar a imagem.')
         ctx.drawImage(img,0,0,canvas.width,canvas.height)
-        let data=canvas.toDataURL('image/webp',0.78)
-        if(!data.startsWith('data:image/webp'))data=canvas.toDataURL('image/jpeg',0.78)
+        let data=canvas.toDataURL('image/jpeg',0.84)
         let mb=(data.length-data.indexOf(',')-1)*0.75/1024/1024
         if(mb>3){
           canvas.width=Math.max(1,Math.round(canvas.width*0.72));canvas.height=Math.max(1,Math.round(canvas.height*0.72))
           ctx.drawImage(img,0,0,canvas.width,canvas.height)
-          data=canvas.toDataURL('image/webp',0.62)
-          if(!data.startsWith('data:image/webp'))data=canvas.toDataURL('image/jpeg',0.62)
+          data=canvas.toDataURL('image/jpeg',0.72)
           mb=(data.length-data.indexOf(',')-1)*0.75/1024/1024
         }
         if(mb>3.5)throw new Error('A imagem continua muito grande. Escolha uma imagem menor que 3,5 MB.')
