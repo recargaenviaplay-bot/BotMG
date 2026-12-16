@@ -521,3 +521,30 @@
 :root[data-theme="dark"] .block-inspector .inspector-block-title b{
   color:#eeeaf8!important;
 }
+
+
+/* Comandos em linhas compactas, no padrão da lista do Gestor Nexos */
+.commands-page .command-list{gap:7px}
+.commands-page .command-item{min-height:62px;height:auto;padding:9px 12px;gap:12px;border-radius:10px}
+.commands-page .command-item-main{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
+.commands-page .command-item-name{gap:8px;min-width:0;flex-wrap:nowrap}
+.commands-page .command-item-name>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.commands-page .command-item-name code{flex:0 0 auto;padding:3px 6px;font-size:9px}
+.commands-page .command-item-main p{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;margin:0;font-size:10px;line-height:1.35}
+.commands-page .command-item-main>small{display:none}
+.commands-page .command-item-main>.command-saved-groups{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+.commands-page .command-item .switch{flex:0 0 auto}
+.command-edit-btn,.command-delete-btn{height:30px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:10px;font-weight:700;cursor:pointer}
+.command-edit-btn:hover{border-color:var(--primary);color:var(--primary);background:var(--surface-soft)}
+.command-delete-btn{width:30px;padding:0;color:#d35d68}
+.command-delete-btn:hover{background:rgba(211,93,104,.09);border-color:#d35d68}
+:root[data-theme="dark"] .command-edit-btn,:root[data-theme="dark"] .command-delete-btn{border-color:#39364e;color:#e8e5f4}
+:root[data-theme="dark"] .command-edit-btn:hover{background:#30294a;border-color:#7561a8;color:#d0c3ff}
+:root[data-theme="dark"] .command-delete-btn{color:#f09aa3}
+@media(max-width:600px){
+ .commands-page .command-item{gap:7px;padding:9px}
+ .commands-page .command-item-main{min-width:0}
+ .command-edit-btn{padding:0 7px;font-size:9px}
+ .command-edit-btn svg{display:none}
+ .command-delete-btn{width:28px}
+}
