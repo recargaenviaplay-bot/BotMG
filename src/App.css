@@ -661,3 +661,16 @@
 .typebot-head-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;}
 .toolbar-right .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
 .map-start-badge{font-size:7px!important;letter-spacing:.02em!important;padding:3px 6px!important;}
+
+/* Insert a new block directly into an existing connection */
+.connection-insert-control{cursor:pointer;opacity:0;transition:opacity .15s ease;}
+.flow-canvas-world:hover .connection-insert-control,.connection-insert-control:focus{opacity:1;}
+.connection-insert-control circle{fill:#29243e;stroke:#9b85ed;stroke-width:2.2;}
+.connection-insert-control text{fill:#fff;font-size:17px;font-weight:700;pointer-events:none;}
+.connection-insert-control:hover circle{fill:#7656d9;stroke:#c4b5fd;r:14px;}
+.connection-insert-picker{position:absolute;z-index:120;width:270px;max-height:340px;overflow:auto;padding:10px;background:#211f30;border:1px solid #65558d;border-radius:11px;box-shadow:0 14px 36px rgba(0,0,0,.42);color:#f0edfa;}
+.connection-insert-picker .block-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.connection-insert-picker .block-picker-grid button{min-width:0;display:flex;align-items:center;gap:7px;padding:7px;border:1px solid #38344c;border-radius:7px;background:#29263a;color:#e7e2f6;font-size:9px;text-align:left;}
+.connection-insert-cancel{width:100%;margin-top:8px;padding:6px;border:1px solid #49435f;border-radius:6px;background:#302b45;color:#ddd5f2;font-size:9px;}
+.map-block .output-handle{cursor:crosshair;transition:transform .12s ease,box-shadow .12s ease;}
+.map-block .output-handle:hover{transform:scale(1.45);box-shadow:0 0 0 5px #8b73dc30;}
