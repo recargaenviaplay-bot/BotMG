@@ -424,6 +424,8 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const [selected,setSelected]=useState<number>(1)
  const [dragType,setDragType]=useState<BlockType|null>(null)
  const [dragging,setDragging]=useState<{id:number;dx:number;dy:number}|null>(null)
+ const [dragAllEnabled,setDragAllEnabled]=useState(false)
+ const [draggingAll,setDraggingAll]=useState<{pointerId:number;startX:number;startY:number;origin:FlowBlock[]}|null>(null)
  const [connecting,setConnecting]=useState<number|null>(null)
  const [showPalette,setShowPalette]=useState(false)
  const [blockPicker,setBlockPicker]=useState<{sourceId?:number;optionIndex?:number}|null>(null)
@@ -519,7 +521,9 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   e.preventDefault();e.stopPropagation()
   const rect=canvasRef.current?.getBoundingClientRect();if(!rect)return
   try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
-  setSelected(b.id);setDragging({id:b.id,dx:(e.clientX-rect.left+canvasRef.current!.scrollLeft)/(zoom/100)-b.x,dy:(e.clientY-rect.top+canvasRef.current!.scrollTop)/(zoom/100)-b.y})
+  setSelected(b.id)
+  if(dragAllEnabled){setDraggingAll({pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,origin:blocks.map(block=>({...block}))});setDragging(null);return}
+  setDragging({id:b.id,dx:(e.clientX-rect.left+canvasRef.current!.scrollLeft)/(zoom/100)-b.x,dy:(e.clientY-rect.top+canvasRef.current!.scrollTop)/(zoom/100)-b.y})
  }
  const zoomAtPointer=(e:React.WheelEvent<HTMLDivElement>)=>{
   // macOS trackpad pinch is delivered as a wheel event with ctrlKey; ordinary two-finger scrolling pans naturally.
@@ -537,13 +541,14 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  }
  const moveCanvas=(e:import("react").PointerEvent<HTMLDivElement>)=>{
   if(panRef.current?.pointerId===e.pointerId){e.currentTarget.scrollLeft=panRef.current.scrollLeft-(e.clientX-panRef.current.clientX);e.currentTarget.scrollTop=panRef.current.scrollTop-(e.clientY-panRef.current.clientY);return}
+  if(draggingAll?.pointerId===e.pointerId){const scale=zoom/100;const dx=(e.clientX-draggingAll.startX)/scale;const dy=(e.clientY-draggingAll.startY)/scale;setBlocks(draggingAll.origin.map(b=>({...b,x:Math.max(20,b.x+dx),y:Math.max(20,b.y+dy)})));markChanged();return}
   if(!dragging||!canvasRef.current)return
   const rect=canvasRef.current.getBoundingClientRect()
   const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-dragging.dx)
   const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-dragging.dy)
   setBlocks(v=>v.map(b=>b.id===dragging.id?{...b,x,y}:b));markChanged()
  }
- const endCanvas=(e?:import("react").PointerEvent<HTMLDivElement>)=>{if(!e||panRef.current?.pointerId===e.pointerId)panRef.current=null;setDragging(null)}
+ const endCanvas=(e?:import("react").PointerEvent<HTMLDivElement>)=>{if(!e||panRef.current?.pointerId===e.pointerId)panRef.current=null;if(!e||draggingAll?.pointerId===e.pointerId)setDraggingAll(null);setDragging(null)}
  const drop=(e:React.DragEvent<HTMLDivElement>)=>{
   e.preventDefault();const rect=canvasRef.current?.getBoundingClientRect();if(!rect)return
   const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-95);const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-35)
@@ -651,7 +656,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const testBlock=blocks.find(b=>b.id===testBlockId)
  return <section className={'page-content typebot-page '+(canvasExpanded?'canvas-expanded':'')}>
   <div className="section-head typebot-head"><div className="typebot-head-actions"><span className="saved-state">{saved?'✓ Salvo':'● Alterações não salvas'}</span><button className="btn outline" onClick={()=>askDelete('todos os blocos deste fluxo',async()=>{try{await persistFlowMutation([],[]);setSelected(0);notify('Blocos excluídos do fluxo e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível limpar o fluxo.')}})}>Limpar mapa</button><button className="btn outline" onClick={startTest}>▶ Testar fluxo</button><button className="btn outline" onClick={()=>saveFlow(false)}>▣ Salvar fluxo</button><button className="btn primary" onClick={()=>saveFlow(true)}>↗ Publicar fluxo</button><button className="btn outline" onClick={()=>{setFlowSettingsDraft(automationSettings);setFlowSettingsOpen(true)}}>⚙ Configurações do fluxo</button></div></div>
-  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Pinça no trackpad para zoom · arraste para mover</span><button className="btn outline small" onClick={goToStart}>⌂ Mensagem inicial</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="btn outline small" onClick={()=>setCanvasExpanded(v=>!v)}>{canvasExpanded?'↙ Recolher tela':'⛶ Expandir tela'}</button><button className="btn outline small" onClick={insertWaitAfterSelected} title="Insere uma espera de 6 segundos na conexão do bloco selecionado">＋ Espera 6s</button><button className="btn outline small add-new-trigger" onClick={()=>setShowPalette(v=>!v)}>＋ Adicionar novo</button>{showPalette&&renderBlockPicker()}<button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(25,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(200,v+10))}>+</button></div></div>
+  <div className="typebot-toolbar"><div className="flow-title-input"><Workflow size={16}/><input value={flowTitle} onChange={e=>{setFlowTitle(e.target.value);markChanged()}}/></div><div className="toolbar-right"><span className="canvas-hint">Pinça no trackpad para zoom · arraste para mover</span><button className="btn outline small" onClick={goToStart}>⌂ Mensagem inicial</button><button className={'btn small '+(dragAllEnabled?'primary':'outline')} onClick={()=>{setDragAllEnabled(v=>!v);setDraggingAll(null);setDragging(null)}} title={dragAllEnabled?'Desative para voltar a mover blocos individualmente':'Ative e arraste a mensagem inicial para mover todos os blocos juntos'}>{dragAllEnabled?'✓ Arrastar todos ativado':'⇱ Arrastar todos'}</button><button className="btn outline small" onClick={fitMap}>▣ Ajustar mapa</button><button className="btn outline small" onClick={()=>setCanvasExpanded(v=>!v)}>{canvasExpanded?'↙ Recolher tela':'⛶ Expandir tela'}</button><button className="btn outline small" onClick={insertWaitAfterSelected} title="Insere uma espera de 6 segundos na conexão do bloco selecionado">＋ Espera 6s</button><button className="btn outline small add-new-trigger" onClick={()=>setShowPalette(v=>!v)}>＋ Adicionar novo</button>{showPalette&&renderBlockPicker()}<button className="zoom-btn" onClick={()=>setZoom(v=>Math.max(25,v-10))}>−</button><span className="zoom-label">{zoom}%</span><button className="zoom-btn" onClick={()=>setZoom(v=>Math.min(200,v+10))}>+</button></div></div>
   <div className={'typebot-workspace '+(!showPalette?'palette-hidden ':'')+(current?'inspector-open':'inspector-closed')}>
    <aside className="flow-manager"><div className="flow-manager-head"><b>Meus fluxos</b><button className="icon-btn" title="Criar fluxo" onClick={createFlow}><Plus size={15}/></button></div><div className="flow-manager-list">{flowList.map(flow=><button key={flow.id} className={'flow-manager-item '+(flow.id===flowId?'selected':'')} onClick={()=>switchFlow(flow.id)}><span className="flow-manager-name">{flow.name}</span><small>{flow.status==='active'?'Publicado':'Rascunho'}</small></button>)}</div><button className="flow-manager-delete" onClick={deleteFlow} disabled={flowId==='botmg-main-flow'}><Trash2 size={13}/> Apagar fluxo</button></aside>
    
@@ -671,7 +676,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
      </div>)}
      {blocks.length===0&&<div className="canvas-empty"><div>＋</div><b>Seu mapa está vazio</b><p>Arraste uma função da biblioteca para começar.</p></div>}
     </div></div>
-    <div className="canvas-instructions">{connecting!==null?'Arraste da bolinha de saída até a bolinha de entrada do bloco de destino.':'Arraste os blocos livremente. Configure o que cada opção deve executar.'}</div>
+    <div className="canvas-instructions">{connecting!==null?'Arraste da bolinha de saída até a bolinha de entrada do bloco de destino.':dragAllEnabled?'Modo Arrastar todos ativo: arraste a mensagem inicial ou qualquer bloco para mover o fluxo inteiro.':'Arraste os blocos livremente. Configure o que cada opção deve executar.'}</div>
    </div></div>
    {current&&<aside className="block-inspector"><div className="inspector-heading"><div><b>Editar bloco</b><small>{current?'Configure o conteúdo e o destino de cada opção.':'Selecione um bloco no mapa.'}</small></div>{current&&<button className="icon-btn" onClick={()=>setSelected(0)}><X size={16}/></button>}</div>
     {current?<><div className="inspector-block-title"><span className="palette-symbol">{blockIcons[current.type]}</span><div><small>B{blocks.findIndex(b=>b.id===current.id)+1}</small><b>{current.type}</b></div><button className="delete-block" onClick={remove}><Trash2 size={15}/></button></div>
