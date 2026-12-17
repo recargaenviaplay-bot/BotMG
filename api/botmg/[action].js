@@ -330,19 +330,14 @@ export default async function handler(req, res) {
         // Comandos são respostas normais no grupo: não devem citar/encadear a mensagem do gatilho.
         const replyToMessage = reply.isCommand ? undefined : reply.messageId
         if (reply.copyButton) {
-          try {
-            sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
-            interactive = true
-          } catch (copyButtonError) {
-            // If GOWS does not support the native Pix card, send the configured Pix details as text.
-            console.error('[BOTMG] WAHA native Pix payment button failed; using configured text fallback', {
-              status: copyButtonError?.status || null,
-              message: String(copyButtonError?.message || 'Unknown native Pix error').slice(0, 500),
-            })
-            const pixText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code].filter(Boolean).join('\n\n')
-            sent = await sendWhatsAppText(reply.chatId, pixText, replyToMessage)
-            interactive = false
-          }
+          // A chave Pix deve chegar como mensagem de texto comum, exatamente como cadastrada.
+          // Não enviar cartão de pagamento nem botão interativo de copiar.
+          const pixText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code]
+            .filter(value => value !== undefined && value !== null && String(value).length > 0)
+            .map(value => String(value))
+            .join('\n\n')
+          sent = await sendWhatsAppText(reply.chatId, pixText, replyToMessage)
+          interactive = false
         } else if (reply.buttons) {
           try {
             sent = await sendWhatsAppButtons(reply.chatId, reply.buttons, replyToMessage, reply.text)
