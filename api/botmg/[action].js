@@ -133,7 +133,7 @@ async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
   return data
 }
 
-async function sendWhatsAppButtons(chatId, buttons, replyTo) {
+async function sendWhatsAppButtons(chatId, buttons, replyTo, message) {
   if (!Array.isArray(buttons) || buttons.length < 1 || buttons.length > 3) {
     throw new Error('A mensagem de botões precisa ter entre 1 e 3 opções.')
   }
@@ -148,6 +148,7 @@ async function sendWhatsAppButtons(chatId, buttons, replyTo) {
     body: JSON.stringify({
       session: WAHA_SESSION,
       chatId,
+      body: String(message || ''),
       buttons: buttons.map((button, index) => ({
         type: 'reply',
         id: String(button.id || `botmg_option_${index + 1}`),
@@ -344,7 +345,7 @@ export default async function handler(req, res) {
           }
         } else if (reply.buttons) {
           try {
-            sent = await sendWhatsAppButtons(reply.chatId, reply.buttons, replyToMessage)
+            sent = await sendWhatsAppButtons(reply.chatId, reply.buttons, replyToMessage, reply.text)
             interactive = true
           } catch (buttonsError) {
             console.error('[BOTMG] WAHA sendButtons failed', {
