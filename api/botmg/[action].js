@@ -310,8 +310,8 @@ export default async function handler(req, res) {
       if (replyChatId.includes('@broadcast') || replyChatId.includes('@newsletter') || (!replyIsPrivate && !replyIsAuthorizedGroupCommand)) {
         return res.status(200).json({ accepted: true, ignored: true, reason: 'outbound_destination_not_allowed' })
       }
-      if (reply?.chatId && (reply?.list || reply?.buttons || reply?.text || reply?.imageData)) {
-        const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
+      if (reply?.chatId && (reply?.list || reply?.buttons || reply?.text || reply?.imageData || Array.isArray(reply?.messages))) {
+        const delay = Array.isArray(reply.messages) ? 0 : Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
         // Revalida o estado no banco imediatamente antes do envio: se pausou ou reativou
         // durante a espera, esta mensagem antiga é descartada sem entrar em fila.
@@ -329,6 +329,35 @@ export default async function handler(req, res) {
         let interactive = false
         // Comandos são respostas normais no grupo: não devem citar/encadear a mensagem do gatilho.
         const replyToMessage = reply.isCommand ? undefined : reply.messageId
+        // Cada bloco de mensagem do fluxo é enviado separadamente, respeitando a pausa
+        // configurada entre blocos. A ordem do array é a ordem do construtor.
+        if (Array.isArray(reply.messages)) {
+          const sentMessages = []
+          for (const step of reply.messages) {
+            const stepDelay = Math.min(10, Math.max(0, Number(step.delaySeconds) || 0))
+            if (stepDelay) await new Promise(resolve => setTimeout(resolve, stepDelay * 1000))
+            const stepPermission = await rpc('botmg_can_send_reply', {
+              p_code: ACCESS_CODE,
+              p_received_at: webhookReceivedAt,
+            })
+            if (!stepPermission?.allowed) {
+              return res.status(200).json({ accepted: true, ignored: true, reason: 'bot_paused_during_flow' })
+            }
+            const stepText = String(step.text || '')
+            const stepSent = step.imageData
+              ? await sendWhatsAppImage(reply.chatId, step.imageData, stepText, replyToMessage)
+              : await sendWhatsAppText(reply.chatId, stepText, replyToMessage)
+            sentMessages.push(stepSent)
+            await rpc('botmg_log_outgoing', {
+              p_code: ACCESS_CODE,
+              p_chat_id: reply.chatId,
+              p_body: stepText || '[Imagem enviada]',
+              p_waha_response: stepSent,
+              p_is_automatic: true,
+            })
+          }
+          return res.status(200).json({ accepted: true, replied: sentMessages.length > 0, sentCount: sentMessages.length, interactive: false })
+        }
         if (reply.copyButton) {
           // A chave Pix deve chegar como mensagem de texto comum, exatamente como cadastrada.
           // Não enviar cartão de pagamento nem botão interativo de copiar.
