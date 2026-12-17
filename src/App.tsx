@@ -471,7 +471,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const updateOption=(index:number,patch:Partial<FlowOption>)=>{
   if(!current)return
   const opts=optionsOf(current).map((o,i)=>i===index?{...o,...patch}:o)
-  update({options:opts,...(current.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})})
+  update({options:opts})
  }
  const makeBlock=(type:BlockType,x:number,y:number,id=Date.now()+Math.floor(Math.random()*1000)):FlowBlock=>{
   const body=type==='Menu / Lista'?'Consultar planos\nFalar com suporte':type==='Botões'?'Sim\nNão':type==='Espera'?' ':type==='Modelo de mensagem'?'Selecione um modelo salvo.':type==='Copiar texto'?'':'Digite o conteúdo desta etapa.'
@@ -494,7 +494,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   setBlocks(v=>[...v,block])
   if(optionIndex!==undefined){
    const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
-   setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts,...(source.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})}:b))
+   setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts}:b))
   }else{
    const previousTarget=connections.find(c=>c.from===sourceId)?.to
    setConnections(v=>[...v.filter(c=>c.from!==sourceId),{from:sourceId,to:id},...(previousTarget!==undefined?[{from:id,to:previousTarget}]:[])])
