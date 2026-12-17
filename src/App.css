@@ -648,3 +648,16 @@
 .map-block-start>p{color:#b3c3dc;}
 .map-block .connector-handle,.map-block .block-connectors span{background:#173a60;border:2px solid #76a9e8;box-shadow:0 0 0 2px #101a2c;}
 .map-block-start .connector-handle,.map-block-start .block-connectors span{background:#102a49;border-color:#8fc2ff;}
+
+/* Typebot inspector and expanded workspace refinements */
+.typebot-page.canvas-expanded{inset:0!important;padding:0!important;border:0!important;outline:0!important;border-radius:0!important;background:#171727!important;box-shadow:none!important;}
+.typebot-page.canvas-expanded .typebot-head{padding:8px 12px!important;background:#171727!important;}
+.typebot-page.canvas-expanded .typebot-toolbar{padding:0 12px!important;}
+.typebot-page.canvas-expanded .typebot-workspace{border:0!important;border-radius:0!important;}
+.inspector-add-block{position:relative;margin:10px 10px 4px;}
+.inspector-add-block>.block-picker-menu{position:relative;top:auto;right:auto;width:100%;max-width:100%;max-height:260px;margin-top:7px;box-shadow:0 8px 24px rgba(0,0,0,.18);}
+.block-inspector>.btn.full{margin:10px 10px 0;width:calc(100% - 20px);min-height:34px;display:flex;align-items:center;justify-content:center;gap:7px;}
+.inspector-add-block .btn.full{min-height:32px;display:flex;align-items:center;justify-content:center;gap:7px;}
+.typebot-head-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;}
+.toolbar-right .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.map-start-badge{font-size:7px!important;letter-spacing:.02em!important;padding:3px 6px!important;}
