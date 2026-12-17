@@ -333,7 +333,8 @@ export default async function handler(req, res) {
         // configurada entre blocos. A ordem do array é a ordem do construtor.
         if (Array.isArray(reply.messages)) {
           const sentMessages = []
-          for (const step of reply.messages) {
+          for (let stepIndex = 0; stepIndex < reply.messages.length; stepIndex++) {
+            const step = reply.messages[stepIndex]
             const stepDelay = Math.min(10, Math.max(0, Number(step.delaySeconds) || 0))
             if (stepDelay) await new Promise(resolve => setTimeout(resolve, stepDelay * 1000))
             const stepPermission = await rpc('botmg_can_send_reply', {
@@ -343,15 +344,21 @@ export default async function handler(req, res) {
             if (!stepPermission?.allowed) {
               return res.status(200).json({ accepted: true, ignored: true, reason: 'bot_paused_during_flow' })
             }
+            // Somente a primeira mensagem cita o texto que iniciou o fluxo.
+            const stepReplyTo = stepIndex === 0 ? replyToMessage : undefined
             const stepText = String(step.text || '')
-            const stepSent = step.imageData
-              ? await sendWhatsAppImage(reply.chatId, step.imageData, stepText, replyToMessage)
-              : await sendWhatsAppText(reply.chatId, stepText, replyToMessage)
+            const stepSent = step.copyButton
+              ? await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
+              : step.imageData
+                ? await sendWhatsAppImage(reply.chatId, step.imageData, stepText, stepReplyTo)
+                : await sendWhatsAppText(reply.chatId, stepText, stepReplyTo)
             sentMessages.push(stepSent)
             await rpc('botmg_log_outgoing', {
               p_code: ACCESS_CODE,
               p_chat_id: reply.chatId,
-              p_body: stepText || '[Imagem enviada]',
+              p_body: step.copyButton
+                ? [step.copyButton.title, step.copyButton.description, step.copyButton.code].filter(Boolean).join('\n\n')
+                : stepText || '[Imagem enviada]',
               p_waha_response: stepSent,
               p_is_automatic: true,
             })
