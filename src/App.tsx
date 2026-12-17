@@ -499,15 +499,18 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const block=makeBlock(type,source.x+360,y,id)
   setBlocks(v=>[...v,block])
   if(optionIndex!==undefined){
+   const existingOption=optionsOf(source)[optionIndex]
+   const previousTarget=existingOption?.action==='block'?existingOption.targetBlockId:undefined
    const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
    setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts}:b))
+   if(previousTarget!==undefined)setConnections(v=>[...v.filter(c=>c.from!==id),{from:id,to:previousTarget}])
   }else{
    const previousTarget=connections.find(c=>c.from===sourceId)?.to
    setConnections(v=>[...v.filter(c=>c.from!==sourceId),{from:sourceId,to:id},...(previousTarget!==undefined?[{from:id,to:previousTarget}]:[])])
   }
   setSelected(id);setBlockPicker(null);markChanged()
  }
- const insertBlockOnConnection=(from:number,to:number,type:BlockType)=>{const source=blocks.find(b=>b.id===from),target=blocks.find(b=>b.id===to);if(!source||!target)return;const id=Date.now()+Math.floor(Math.random()*1000);const block=makeBlock(type,Math.round((source.x+target.x)/2-105),Math.round((source.y+target.y)/2),id);setBlocks(v=>[...v,block]);setConnections(v=>[...v.filter(c=>!(c.from===from&&c.to===to)),{from,to:id},{from:id,to}]);setSelected(id);setConnectionInsert(null);markChanged();notify('Novo bloco inserido na conexão. Salve ou publique o fluxo para aplicar.')}
+ const insertBlockOnConnection=(from:number,to:number,type:BlockType)=>{const source=blocks.find(b=>b.id===from),target=blocks.find(b=>b.id===to);if(!source||!target)return;const id=Date.now()+Math.floor(Math.random()*1000);const block=makeBlock(type,Math.max(20,Math.round((source.x+(source.isStart?224:210)+target.x)/2-105)),Math.max(20,Math.round((source.y+target.y)/2)),id);setBlocks(v=>[...v,block]);setConnections(v=>[...v.filter(c=>!(c.from===from&&c.to===to)),{from,to:id},{from:id,to}]);setSelected(id);setConnectionInsert(null);markChanged();notify('Novo bloco inserido entre as duas etapas.')}
  const setAsStart=(id:number)=>{setBlocks(v=>v.map(b=>({...b,isStart:b.id===id})));setSelected(id);markChanged();notify('Bloco definido como início do fluxo.')}
  const renderBlockPicker=(sourceId?:number,optionIndex?:number)=><div className="block-picker-menu"><div className="block-picker-title">Adicionar bloco ou comando</div><div className="block-picker-grid">{blockTypes.map(type=><button key={type} onClick={e=>{e.stopPropagation();if(sourceId===undefined)addBlock(type);else addBlockFrom(sourceId,type,optionIndex)}}><span>{blockIcons[type]}</span>{type==='Modelo de mensagem'?'Template':type}</button>)}</div></div>
  const applyTemplate=(templateId:string)=>{const t=templates.find(item=>item.id===templateId);if(t&&current)update({templateId,body:t.caption||t.name,title:t.name})}
