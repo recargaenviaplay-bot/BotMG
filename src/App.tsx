@@ -427,6 +427,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const [dragAllEnabled,setDragAllEnabled]=useState(false)
  const [draggingAll,setDraggingAll]=useState<{pointerId:number;startX:number;startY:number;origin:FlowBlock[]}|null>(null)
  const [connecting,setConnecting]=useState<number|null>(null)
+ const [connectingOption,setConnectingOption]=useState<{sourceId:number;optionId:string}|null>(null)
  const [wirePointer,setWirePointer]=useState<{x:number;y:number}|null>(null)
  const [showPalette,setShowPalette]=useState(false)
  const [blockPicker,setBlockPicker]=useState<{sourceId?:number;optionIndex?:number}|null>(null)
@@ -447,7 +448,8 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   if(!chosen)return
   setFlowId(chosen.id)
   const loadedBlocks=Array.isArray(chosen.flow_data?.blocks)&&chosen.flow_data.blocks.length?chosen.flow_data.blocks:defaultBlocks
-  setBlocks(loadedBlocks.some(b=>b.isStart)?loadedBlocks:loadedBlocks.map((b,i)=>({...b,isStart:i===0})))
+  const normalizedBlocks=normalizeFlowBlocks(loadedBlocks.some(b=>b.isStart)?loadedBlocks:loadedBlocks.map((b,i)=>({...b,isStart:i===0})))
+  setBlocks(normalizedBlocks)
   setConnections(Array.isArray(chosen.flow_data?.connections)?chosen.flow_data.connections:[])
   const loadedTriggers=Array.isArray(chosen.flow_data?.triggers)?chosen.flow_data.triggers:[]
   setFlowTriggers(loadedTriggers)
@@ -476,9 +478,12 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const update=(patch:Partial<FlowBlock>)=>{setBlocks(v=>v.map(b=>b.id===selected?{...b,...patch}:b));markChanged()}
  const updateOption=(index:number,patch:Partial<FlowOption>)=>{
   if(!current)return
-  const opts=optionsOf(current).map((o,i)=>i===index?{...o,...patch}:o)
+  const normalizedPatch={...patch}
+  if(patch.targetBlockId!==undefined)normalizedPatch.targetBlockId=Number(patch.targetBlockId)
+  const opts=optionsOf(current).map((o,i)=>i===index?{...o,...normalizedPatch}:o)
   update({options:opts})
  }
+ const normalizeFlowBlocks=(items:FlowBlock[])=>items.map(block=>({...block,options:Array.isArray(block.options)?block.options.map(option=>({...option,targetBlockId:option.targetBlockId==null?undefined:Number(option.targetBlockId)})):block.options}))
  const makeBlock=(type:BlockType,x:number,y:number,id=Date.now()+Math.floor(Math.random()*1000)):FlowBlock=>{
   const body=type==='Menu / Lista'?'Consultar planos\nFalar com suporte':type==='Botões'?'Sim\nNão':type==='Espera'?' ':type==='Modelo de mensagem'?'Selecione um modelo salvo.':type==='Copiar texto'?'':'Digite o conteúdo desta etapa.'
   const labels=body.split('\n').filter(Boolean)
@@ -565,7 +570,20 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-95);const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-35)
   if(dragType)addBlock(dragType,x,y);setDragType(null)
  }
- const connectTo=(to:number)=>{if(connecting!==null&&connecting!==to){setConnections(v=>[...v.filter(c=>c.from!==connecting),{from:connecting,to}]);markChanged()}setConnecting(null);setWirePointer(null)}
+ const connectTo=(to:number)=>{
+  if(connectingOption){
+   if(connectingOption.sourceId!==to){
+    setBlocks(v=>v.map(block=>block.id===connectingOption.sourceId?{...block,options:optionsOf(block).map(option=>option.id===connectingOption.optionId?{...option,action:'block' as FlowAction,targetBlockId:to}:option)}:block))
+    markChanged()
+    notify('Opção conectada ao bloco selecionado.')
+   }
+   setConnectingOption(null)
+  }else if(connecting!==null&&connecting!==to){
+   setConnections(v=>[...v.filter(c=>c.from!==connecting),{from:connecting,to}])
+   markChanged()
+  }
+  setConnecting(null);setWirePointer(null)
+ }
  const switchFlow=(nextId:string)=>{
   if(nextId===flowId)return
   if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e abrir outro fluxo?'))return
@@ -679,12 +697,12 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
       <div className="connector-handle input-handle" title="Solte aqui a ligação que vem de outro bloco" onPointerUp={e=>{e.stopPropagation();connectTo(b.id)}}/>
       <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span>{b.isStart&&<span className="map-start-badge">INÍCIO</span>}<button className="map-block-menu" title="Adicionar bloco" onClick={e=>{e.stopPropagation();setSelected(b.id);setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined?null:{sourceId:b.id})}}>＋</button></div>{b.type==='Espera'?<b>Aguardar {b.waitSeconds??5} segundos</b>:b.type==='Copiar texto'?<><b>{b.title||'Copiar texto'}</b><p>{b.copyDescription||'Botão nativo para copiar'}</p></>:<><b>{b.title}</b><p>{b.body}</p></>}
       {blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined&&renderBlockPicker(b.id)}
-      {isChoice(b)&&<div className="map-options">{optionsOf(b).slice(0,b.type==='Botões'?3:10).map((o,oi)=><div className="map-option-row" key={o.id}><span>{o.label} → {o.action==='block'?(blocks.find(x=>x.id===o.targetBlockId)?.title||'Definir destino'):o.action==='url'?'Link':o.action==='whatsapp'?'WhatsApp':o.action==='pix'?'Pix':'Encerrar'}</span><button title={'Adicionar etapa após '+o.label} onClick={e=>{e.stopPropagation();setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi?null:{sourceId:b.id,optionIndex:oi})}}>＋</button>{blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi&&renderBlockPicker(b.id,oi)}</div>)}</div>}
+      {isChoice(b)&&<div className="map-options">{optionsOf(b).slice(0,b.type==='Botões'?3:10).map((o,oi)=><div className="map-option-row" key={o.id}><span>{o.label} → {o.action==='block'?(blocks.find(x=>x.id===Number(o.targetBlockId))?.title||'Definir destino'):o.action==='url'?'Link':o.action==='whatsapp'?'WhatsApp':o.action==='pix'?'Pix':'Encerrar'}</span><button title={'Conectar '+o.label+' a um bloco existente'} aria-label={'Conectar '+o.label+' a um bloco existente'} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setSelected(b.id);setConnecting(b.id);setConnectingOption({sourceId:b.id,optionId:o.id});setWirePointer(null);setBlockPicker(null);notify('Agora clique na bolinha de entrada do bloco de destino.')}}>↗</button><button title={'Adicionar etapa após '+o.label} onClick={e=>{e.stopPropagation();setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi?null:{sourceId:b.id,optionIndex:oi})}}>＋</button>{blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi&&renderBlockPicker(b.id,oi)}</div>)}</div>}
       <div className="connector-handle output-handle" title="Arraste esta bolinha até outro bloco para mover a conexão. Use o + no meio da linha para inserir uma etapa sem perder o destino atual." onPointerDown={e=>{e.stopPropagation();e.preventDefault();if(connections.some(c=>c.from===b.id)){setConnections(v=>v.filter(c=>c.from!==b.id));markChanged()}setConnecting(b.id);setWirePointer(null);setSelected(b.id)}} onPointerUp={e=>{e.stopPropagation();if(connecting!==null)connectTo(b.id)}}/><div className="block-connectors"><span/></div>
      </div>)}
      {blocks.length===0&&<div className="canvas-empty"><div>＋</div><b>Seu mapa está vazio</b><p>Arraste uma função da biblioteca para começar.</p></div>}
     </div></div>
-    <div className="canvas-instructions">{connecting!==null?'Arraste da bolinha de saída até a bolinha de entrada do bloco de destino.':dragAllEnabled?'Modo Arrastar todos ativo: arraste a mensagem inicial ou qualquer bloco para mover o fluxo inteiro.':'Arraste os blocos livremente. Configure o que cada opção deve executar.'}</div>
+    <div className="canvas-instructions">{connectingOption?'Conectando opção: clique na bolinha de entrada do bloco desejado.':connecting!==null?'Arraste da bolinha de saída até a bolinha de entrada do bloco de destino.':dragAllEnabled?'Modo Arrastar todos ativo: arraste a mensagem inicial ou qualquer bloco para mover o fluxo inteiro.':'Arraste os blocos livremente. Configure o que cada opção deve executar.'}</div>
    </div></div>
    {current&&<aside className="block-inspector"><div className="inspector-heading"><div><b>Editar bloco</b><small>{current?'Configure o conteúdo e o destino de cada opção.':'Selecione um bloco no mapa.'}</small></div>{current&&<button className="icon-btn" onClick={()=>setSelected(0)}><X size={16}/></button>}</div>
     {current?<><button className={'btn full '+(current.isStart?'primary':'outline')} onClick={()=>setAsStart(current.id)}>{current.isStart?<><CheckCircle2 size={14}/> Este bloco é o início</>:<><Home size={14}/> Definir como início</>}</button><div className="inspector-add-block"><button className="btn outline full" onClick={e=>{e.stopPropagation();setBlockPicker(blockPicker?.sourceId===current.id&&blockPicker.optionIndex===undefined?null:{sourceId:current.id})}}><Plus size={14}/> Adicionar novo bloco neste fluxo</button>{blockPicker?.sourceId===current.id&&blockPicker.optionIndex===undefined&&renderBlockPicker(current.id)}</div><div className="inspector-block-title"><span className="palette-symbol">{blockIcons[current.type]}</span><div><small>B{blocks.findIndex(b=>b.id===current.id)+1}</small><b>{current.type}</b></div><button className="delete-block" onClick={remove}><Trash2 size={15}/></button></div>
@@ -696,7 +714,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
       {optionsOf(current).map((option,i)=><div className="option-config" key={option.id}>
        <div className="option-line"><input aria-label="Texto do botão" maxLength={current.type==='Botões'?20:100} value={option.label} onChange={e=>updateOption(i,{label:e.target.value})}/><button aria-label="Remover opção" onClick={()=>askDelete(option.label,async()=>{try{const opts=optionsOf(current).filter((_,j)=>j!==i);const nextBlocks=blocks.map(b=>b.id===current.id?{...b,options:opts}:b);await persistFlowMutation(nextBlocks,connections);notify('Opção excluída do fluxo e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir a opção.')}})}><Trash2 size={13}/></button></div>
        <label className="field-label">Ao clicar, executar<select value={option.action} onChange={e=>updateOption(i,{action:e.target.value as FlowAction})}><option value="block">Ir para outro bloco</option><option value="url">Abrir endereço / link</option><option value="whatsapp">Abrir conversa no WhatsApp</option><option value="pix">Copiar chave Pix</option><option value="end">Encerrar atendimento</option></select></label>
-       {option.action==='block'&&<label className="field-label">Bloco de destino<select value={option.targetBlockId||''} onChange={e=>updateOption(i,{targetBlockId:e.target.value?Number(e.target.value):undefined})}><option value="">Selecione o próximo bloco...</option>{blocks.filter(b=>b.id!==current.id).map(b=><option key={b.id} value={b.id}>{b.title} · {b.type}</option>)}</select></label>}
+       {option.action==='block'&&<div className="field-label option-destination-field"><label>Bloco de destino<select value={option.targetBlockId==null?'':String(option.targetBlockId)} onChange={e=>updateOption(i,{targetBlockId:e.target.value?Number(e.target.value):undefined})}><option value="">Selecione o próximo bloco...</option>{blocks.filter(b=>b.id!==current.id).map(b=><option key={b.id} value={String(b.id)}>{b.title||b.type} · {b.type}</option>)}</select></label>{option.targetBlockId!=null&&<button type="button" className="option-disconnect-btn" onClick={()=>updateOption(i,{targetBlockId:undefined})}>Desconectar</button>}</div>}
        {option.action==='url'&&<label className="field-label">Endereço de destino<input type="url" placeholder="https://exemplo.com/planos" value={option.url||''} onChange={e=>updateOption(i,{url:e.target.value})}/></label>}
        {option.action==='whatsapp'&&<label className="field-label">WhatsApp (DDI + DDD + número)<input inputMode="tel" placeholder="5511999999999" value={option.phone||''} onChange={e=>updateOption(i,{phone:e.target.value})}/></label>}
        {option.action==='pix'&&<label className="field-label">Chave Pix<input placeholder="CPF, e-mail, telefone ou chave aleatória" value={option.pixKey||''} onChange={e=>updateOption(i,{pixKey:e.target.value})}/></label>}
