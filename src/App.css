@@ -703,3 +703,13 @@
 .connection-insert-button:hover{background:#7656d9!important;border-color:#d7c9ff!important;transform:translate(-50%,-50%) scale(1.08)!important;}
 .connection-insert-button:focus-visible{outline:2px solid #d7c9ff!important;outline-offset:3px!important;}
 .flow-connections{pointer-events:none!important;z-index:0!important;}
+
+/* Final connection editing controls: independent hit targets above the canvas */
+.wire-controls{position:absolute;inset:0;z-index:80;pointer-events:none;overflow:visible;}
+.connection-insert-button,.connection-remove-button{position:absolute!important;pointer-events:auto!important;}
+.connection-insert-button{z-index:82!important;}
+.connection-remove-button{z-index:81!important;width:18px!important;height:18px!important;min-width:18px!important;padding:0!important;display:flex!important;align-items:center!important;justify-content:center!important;transform:translate(-50%,-50%)!important;border:1px solid #8c6c75!important;border-radius:50%!important;background:#34232c!important;color:#ffd8df!important;font-size:14px!important;line-height:1!important;cursor:pointer!important;box-shadow:0 2px 7px #0008!important;}
+.connection-remove-button:hover{background:#a33c55!important;color:white!important;}
+.connection-insert-picker{position:absolute!important;z-index:150!important;pointer-events:auto!important;max-height:340px!important;overflow-y:auto!important;}
+.connection-insert-picker button{position:relative!important;z-index:151!important;pointer-events:auto!important;cursor:pointer!important;}
+.connection-insert-picker .block-picker-grid button{min-height:34px!important;}
