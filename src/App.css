@@ -626,3 +626,25 @@
  .block-picker-grid button span{font-size:17px!important}
  .typebot-page.canvas-expanded .typebot-toolbar{position:relative!important;z-index:120!important;overflow:visible!important}
 }
+
+/* Typebot canvas card layout refinement */
+.map-block{width:210px;min-width:210px;overflow:visible;padding:10px 11px 11px;border-radius:11px;}
+.map-block-top{display:flex;align-items:center;gap:5px;min-width:0;margin-bottom:8px;}
+.map-block-type{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;}
+.map-start-badge{flex:0 0 auto;font-size:6px;white-space:nowrap;padding:3px 5px;border-radius:5px;letter-spacing:0;}
+.map-block-menu{flex:0 0 23px;width:23px;height:23px;display:grid;place-items:center;border:1px solid #4a4560;border-radius:6px;background:#28253a;color:#ded7f5;font-size:15px;line-height:1;padding:0;margin-left:auto;}
+.map-options{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;min-width:0;margin-top:8px;}
+.map-option-row{position:relative;display:flex;align-items:center;gap:5px;width:100%;min-width:0;}
+.map-option-row>span{display:block;flex:1 1 auto;width:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 7px;font-size:8px;line-height:1.25;border-radius:6px;}
+.map-option-row>button{flex:0 0 22px;width:22px;height:22px;display:grid;place-items:center;padding:0;border-radius:6px;font-size:14px;line-height:1;}
+.map-block .block-picker-menu{top:27px;right:0;width:270px;max-width:min(270px,calc(100vw - 30px));}
+.map-block-start{width:224px;min-width:224px;min-height:132px;border:2px solid #244f83;background:#151f33;box-shadow:0 0 0 3px #285d9b30,0 8px 20px #050b1a55;}
+.map-block-start .map-block-top{gap:6px;margin-bottom:10px;}
+.map-block-start .map-block-icon{background:#203b60;color:#d8eaff;}
+.map-block-start .map-block-type{color:#c7d9f4;font-size:9px;text-align:center;}
+.map-block-start .map-start-badge{background:#163d63;border:1px solid #2d6596;color:#b9ddff;font-size:6px;}
+.map-block-start .map-block-menu{background:#203b60;border-color:#376a9b;color:#e3f1ff;}
+.map-block-start .map-block>b{color:#e4edff;font-size:10px;}
+.map-block-start>p{color:#b3c3dc;}
+.map-block .connector-handle,.map-block .block-connectors span{background:#173a60;border:2px solid #76a9e8;box-shadow:0 0 0 2px #101a2c;}
+.map-block-start .connector-handle,.map-block-start .block-connectors span{background:#102a49;border-color:#8fc2ff;}
