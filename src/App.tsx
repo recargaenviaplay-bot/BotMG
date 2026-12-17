@@ -495,12 +495,14 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  const addBlockFrom=(sourceId:number,type:BlockType,optionIndex?:number)=>{
   const source=blocks.find(b=>b.id===sourceId);if(!source)return
   const id=Date.now()+Math.floor(Math.random()*1000)
-  const y=source.y+(optionIndex===undefined?190:105+optionIndex*155)
-  const block=makeBlock(type,source.x+360,y,id)
+  const existingOption=optionIndex!==undefined?optionsOf(source)[optionIndex]:undefined
+  const previousTarget=existingOption?.action==='block'?existingOption.targetBlockId:undefined
+  const target=previousTarget!==undefined?blocks.find(b=>b.id===previousTarget):undefined
+  const x=target?Math.max(source.x+240,Math.round((source.x+210+target.x)/2-105)):source.x+360
+  const y=target?Math.max(20,Math.round((source.y+target.y)/2)):source.y+(optionIndex===undefined?190:105+optionIndex*155)
+  const block=makeBlock(type,x,y,id)
   setBlocks(v=>[...v,block])
   if(optionIndex!==undefined){
-   const existingOption=optionsOf(source)[optionIndex]
-   const previousTarget=existingOption?.action==='block'?existingOption.targetBlockId:undefined
    const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
    setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts}:b))
    if(previousTarget!==undefined)setConnections(v=>[...v.filter(c=>c.from!==id),{from:id,to:previousTarget}])
