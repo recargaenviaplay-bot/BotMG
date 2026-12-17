@@ -133,6 +133,41 @@ async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
   return data
 }
 
+async function sendWhatsAppButtons(chatId, buttons, replyTo) {
+  if (!Array.isArray(buttons) || buttons.length < 1 || buttons.length > 3) {
+    throw new Error('A mensagem de botões precisa ter entre 1 e 3 opções.')
+  }
+  const response = await fetch(`${BASE_URL}/api/sendButtons`, {
+    method: 'POST',
+    headers: {
+      'X-Api-Key': WAHA_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    },
+    body: JSON.stringify({
+      session: WAHA_SESSION,
+      chatId,
+      buttons: buttons.map((button, index) => ({
+        type: 'reply',
+        id: String(button.id || `botmg_option_${index + 1}`),
+        text: String(button.text || '').slice(0, 20),
+      })),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+    signal: AbortSignal.timeout(25000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WAHA.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WAHA respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
 async function sendWhatsAppList(chatId, message, replyTo) {
   const response = await fetch(`${BASE_URL}/api/sendList`, {
     method: 'POST',
@@ -274,7 +309,7 @@ export default async function handler(req, res) {
       if (replyChatId.includes('@broadcast') || replyChatId.includes('@newsletter') || (!replyIsPrivate && !replyIsAuthorizedGroupCommand)) {
         return res.status(200).json({ accepted: true, ignored: true, reason: 'outbound_destination_not_allowed' })
       }
-      if (reply?.chatId && (reply?.list || reply?.text || reply?.imageData)) {
+      if (reply?.chatId && (reply?.list || reply?.buttons || reply?.text || reply?.imageData)) {
         const delay = Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
         // Revalida o estado no banco imediatamente antes do envio: se pausou ou reativou
@@ -307,6 +342,17 @@ export default async function handler(req, res) {
             sent = await sendWhatsAppText(reply.chatId, pixText, replyToMessage)
             interactive = false
           }
+        } else if (reply.buttons) {
+          try {
+            sent = await sendWhatsAppButtons(reply.chatId, reply.buttons, replyToMessage)
+            interactive = true
+          } catch (buttonsError) {
+            console.error('[BOTMG] WAHA sendButtons failed', {
+              status: buttonsError?.status || null,
+              message: String(buttonsError?.message || 'Unknown sendButtons error').slice(0, 500),
+            })
+            sent = await sendWhatsAppText(reply.chatId, [reply.text, ...reply.buttons.map((button, index) => `${index + 1}. ${button.text}`)].filter(Boolean).join('\\n'), replyToMessage)
+          }
         } else if (reply.list) {
           if (reply.text) {
             sent = await sendWhatsAppText(reply.chatId, reply.text, replyToMessage)
@@ -336,7 +382,7 @@ export default async function handler(req, res) {
         await rpc('botmg_log_outgoing', {
           p_code: ACCESS_CODE,
           p_chat_id: reply.chatId,
-          p_body: reply.text || (reply.list ? `[Lista interativa] ${(reply.list.sections || []).flatMap(section => section.rows || []).map(row => row.title).join(', ')}` : '[Imagem enviada]'),
+          p_body: reply.text || (reply.buttons ? `[Botões interativos] ${reply.buttons.map(button => button.text).join(', ')}` : reply.list ? `[Lista interativa] ${(reply.list.sections || []).flatMap(section => section.rows || []).map(row => row.title).join(', ')}` : '[Imagem enviada]'),
           p_waha_response: sent,
           p_is_automatic: true,
         })
