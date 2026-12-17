@@ -580,6 +580,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const el=canvasRef.current;if(!el)return
   el.scrollTo({left:Math.max(0,start.x*zoom/100-(el.clientWidth-190)/2),top:Math.max(0,start.y*zoom/100-(el.clientHeight-110)/2),behavior:'smooth'});setSelected(start.id)
  }
+ useEffect(()=>{const frame=requestAnimationFrame(()=>goToStart());return()=>cancelAnimationFrame(frame)},[flowId])
  const fitMap=()=>{
   const el=canvasRef.current;if(!el||!blocks.length)return
   const minX=Math.min(...blocks.map(b=>b.x)),minY=Math.min(...blocks.map(b=>b.y))
