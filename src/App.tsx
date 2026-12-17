@@ -495,7 +495,10 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   if(optionIndex!==undefined){
    const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
    setBlocks(v=>v.map(b=>b.id===sourceId?{...b,options:opts,...(source.type==='Botões'?{body:opts.map(o=>o.label).join('\n')}:{})}:b))
-  }else setConnections(v=>[...v,{from:sourceId,to:id}])
+  }else{
+   const previousTarget=connections.find(c=>c.from===sourceId)?.to
+   setConnections(v=>[...v.filter(c=>c.from!==sourceId),{from:sourceId,to:id},...(previousTarget!==undefined?[{from:id,to:previousTarget}]:[])])
+  }
   setSelected(id);setBlockPicker(null);markChanged()
  }
  const setAsStart=(id:number)=>{setBlocks(v=>v.map(b=>({...b,isStart:b.id===id})));setSelected(id);markChanged();notify('Bloco definido como início do fluxo.')}
@@ -546,7 +549,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const x=Math.max(20,(e.clientX-rect.left+e.currentTarget.scrollLeft)/(zoom/100)-95);const y=Math.max(20,(e.clientY-rect.top+e.currentTarget.scrollTop)/(zoom/100)-35)
   if(dragType)addBlock(dragType,x,y);setDragType(null)
  }
- const connectTo=(to:number)=>{if(connecting!==null&&connecting!==to){setConnections(v=>v.some(c=>c.from===connecting&&c.to===to)?v:[...v,{from:connecting,to}]);markChanged()}setConnecting(null)}
+ const connectTo=(to:number)=>{if(connecting!==null&&connecting!==to){setConnections(v=>[...v.filter(c=>c.from!==connecting),{from:connecting,to}]);markChanged()}setConnecting(null)}
  const switchFlow=(nextId:string)=>{
   if(nextId===flowId)return
   if(!saved&&!window.confirm('Existem alterações não salvas. Deseja descartar essas alterações e abrir outro fluxo?'))return
@@ -660,11 +663,11 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
       {blocks.flatMap(b=>optionsOf(b).filter(o=>o.action==='block'&&o.targetBlockId).map(o=>{const to=blocks.find(x=>x.id===o.targetBlockId);if(!to)return null;const x1=b.x+190,y1=blockCenterY(b),x2=to.x,y2=blockCenterY(to),mid=(x1+x2)/2;return <g key={b.id+'-'+o.id}><path d={'M '+x1+' '+y1+' C '+mid+' '+y1+', '+mid+' '+y2+', '+x2+' '+y2} fill="none" stroke="#8b73dc" strokeWidth="2.5"/></g>}))}
      </svg>
      {blocks.map((b,i)=><div key={b.id} className={'map-block '+(selected===b.id?'chosen ':'')+(dragging?.id===b.id?'is-dragging ':'')+(blockPicker?.sourceId===b.id?'popup-open':'')} style={{left:b.x,top:b.y}} onPointerDown={e=>startBlockDrag(e,b)} onClick={()=>setSelected(b.id)}>
-      <div className="connector-handle input-handle" title="Entrada" onPointerUp={e=>{e.stopPropagation();connectTo(b.id)}}/>
+      <div className="connector-handle input-handle" title="Solte aqui a ligação que vem de outro bloco" onPointerUp={e=>{e.stopPropagation();connectTo(b.id)}}/>
       <div className="map-block-top"><span className="map-block-icon">{blockIcons[b.type]}</span><span className="map-block-index">B{i+1}</span><span className="map-block-type">{b.type}</span>{b.isStart&&<span className="map-start-badge">MENSAGEM INICIAL</span>}<button className="map-block-menu" title="Adicionar bloco" onClick={e=>{e.stopPropagation();setSelected(b.id);setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined?null:{sourceId:b.id})}}>＋</button></div>{b.type==='Espera'?<b>Aguardar {b.waitSeconds??5} segundos</b>:b.type==='Copiar texto'?<><b>{b.title||'Copiar texto'}</b><p>{b.copyDescription||'Botão nativo para copiar'}</p></>:<><b>{b.title}</b><p>{b.body}</p></>}
       {blockPicker?.sourceId===b.id&&blockPicker.optionIndex===undefined&&renderBlockPicker(b.id)}
       {isChoice(b)&&<div className="map-options">{optionsOf(b).slice(0,b.type==='Botões'?3:10).map((o,oi)=><div className="map-option-row" key={o.id}><span>{o.label} → {o.action==='block'?(blocks.find(x=>x.id===o.targetBlockId)?.title||'Definir destino'):o.action==='url'?'Link':o.action==='whatsapp'?'WhatsApp':o.action==='pix'?'Pix':'Encerrar'}</span><button title={'Adicionar etapa após '+o.label} onClick={e=>{e.stopPropagation();setBlockPicker(blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi?null:{sourceId:b.id,optionIndex:oi})}}>＋</button>{blockPicker?.sourceId===b.id&&blockPicker.optionIndex===oi&&renderBlockPicker(b.id,oi)}</div>)}</div>}
-      <div className="connector-handle output-handle" title="Conecte ao próximo bloco" onPointerDown={e=>{e.stopPropagation();setConnecting(b.id);setSelected(b.id)}} onPointerUp={e=>{e.stopPropagation();if(connecting!==null)connectTo(b.id)}}/><div className="block-connectors"><span/></div>
+      <div className="connector-handle output-handle" title="Arraste desta bolinha até a entrada de outro bloco para conectar ou mudar o destino" onPointerDown={e=>{e.stopPropagation();e.preventDefault();setConnecting(b.id);setSelected(b.id)}} onPointerUp={e=>{e.stopPropagation();if(connecting!==null)connectTo(b.id)}}/><div className="block-connectors"><span/></div>
      </div>)}
      {blocks.length===0&&<div className="canvas-empty"><div>＋</div><b>Seu mapa está vazio</b><p>Arraste uma função da biblioteca para começar.</p></div>}
     </div></div>
