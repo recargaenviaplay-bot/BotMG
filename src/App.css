@@ -674,3 +674,14 @@
 .connection-insert-cancel{width:100%;margin-top:8px;padding:6px;border:1px solid #49435f;border-radius:6px;background:#302b45;color:#ddd5f2;font-size:9px;}
 .map-block .output-handle{cursor:crosshair;transition:transform .12s ease,box-shadow .12s ease;}
 .map-block .output-handle:hover{transform:scale(1.45);box-shadow:0 0 0 5px #8b73dc30;}
+
+/* Interactive SVG wire controls */
+.flow-connections{pointer-events:auto!important;overflow:visible;z-index:3;}
+.flow-connections>g>path{pointer-events:none;}
+.connection-insert-control{pointer-events:all!important;cursor:pointer!important;opacity:1!important;}
+.connection-insert-control circle{pointer-events:all;cursor:pointer;}
+.connection-insert-control text{pointer-events:none;user-select:none;}
+.connection-insert-control:hover circle{fill:#7656d9;stroke:#d7c9ff;stroke-width:3;}
+.connector-handle.output-handle{cursor:grab!important;pointer-events:auto;z-index:8;}
+.connector-handle.output-handle:active{cursor:grabbing!important;}
+.connection-insert-picker{pointer-events:auto;}
