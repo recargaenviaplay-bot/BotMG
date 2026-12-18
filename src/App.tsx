@@ -85,7 +85,7 @@ function App() {
   const [groupsError,setGroupsError] = useState('')
   const [groupSearch,setGroupSearch] = useState('')
   const [selectedCommandGroups,setSelectedCommandGroups] = useState<string[]>([])
-  const [waAccessCode,setWaAccessCode] = useState(() => localStorage.getItem('botmg-wa-access') || sessionStorage.getItem('botmg-wa-access') || '')
+  const [waAccessCode,setWaAccessCode] = useState(() => localStorage.getItem('botmg-wa-access') || sessionStorage.getItem('botmg-wa-access') || (window.location.hostname === 'botmg-git-wppconnect-migration-gestor-nexos.vercel.app' ? 'botmg-preview-local-only' : ''))
   const [accessCodeInput,setAccessCodeInput] = useState('')
   const [accessCodeSaving,setAccessCodeSaving] = useState(false)
   const waRefreshInFlight = useRef(false)
