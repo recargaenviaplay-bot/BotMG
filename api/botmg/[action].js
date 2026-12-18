@@ -197,6 +197,36 @@ async function sendWhatsAppList(chatId, message, replyTo) {
   return data
 }
 
+async function sendWhatsAppMedia(chatId, mediaData, mediaKind, filename, mimeType, caption, replyTo) {
+  const raw = String(mediaData || '')
+  let file
+  const dataUrl = /^data:([^;]+);base64,([A-Za-z0-9+/=\\r\\n]+)$/.exec(raw)
+  if (dataUrl) {
+    file = { mimetype: mimeType || dataUrl[1], filename: filename || `botmg.${(mimeType || dataUrl[1]).split('/')[1] || 'bin'}`, data: dataUrl[2].replace(/\\s/g, '') }
+  } else if (/^https:\\/\\//i.test(raw)) {
+    file = { mimetype: mimeType || (mediaKind === 'Vídeo' ? 'video/mp4' : mediaKind === 'Áudio' ? 'audio/mpeg' : 'application/octet-stream'), filename: filename || 'botmg-media', url: raw }
+  } else {
+    throw new Error('O arquivo precisa ser carregado ou possuir um link HTTPS válido.')
+  }
+  const endpoint = mediaKind === 'Imagem' ? 'sendImage' : mediaKind === 'Vídeo' ? 'sendVideo' : mediaKind === 'Áudio' ? 'sendVoice' : 'sendFile'
+  const payload = { session: WAHA_SESSION, chatId, file, ...(mediaKind === 'Áudio' ? {} : { caption: caption || '' }), ...(replyTo ? { reply_to: replyTo } : {}) }
+  const response = await fetch(`${BASE_URL}/api/${endpoint}`, {
+    method: 'POST',
+    headers: { 'X-Api-Key': WAHA_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(45000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WAHA.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WAHA respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
 async function sendWhatsAppImage(chatId, imageData, caption, replyTo) {
   let file
   const dataUrl = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(imageData || '')
@@ -310,7 +340,7 @@ export default async function handler(req, res) {
       if (replyChatId.includes('@broadcast') || replyChatId.includes('@newsletter') || (!replyIsPrivate && !replyIsAuthorizedGroupCommand)) {
         return res.status(200).json({ accepted: true, ignored: true, reason: 'outbound_destination_not_allowed' })
       }
-      if (reply?.chatId && (reply?.list || reply?.buttons || reply?.text || reply?.imageData || Array.isArray(reply?.messages))) {
+      if (reply?.chatId && (reply?.list || reply?.buttons || reply?.text || reply?.imageData || reply?.mediaData || Array.isArray(reply?.messages))) {
         const delay = Array.isArray(reply.messages) ? 0 : Math.min(10, Math.max(0, Number(reply.delaySeconds) || 0))
         if (delay) await new Promise(resolve => setTimeout(resolve, delay * 1000))
         // Revalida o estado no banco imediatamente antes do envio: se pausou ou reativou
@@ -349,9 +379,11 @@ export default async function handler(req, res) {
             const stepText = String(step.text || '')
             const stepSent = step.copyButton
               ? await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
-              : step.imageData
-                ? await sendWhatsAppImage(reply.chatId, step.imageData, stepText, stepReplyTo)
-                : await sendWhatsAppText(reply.chatId, stepText, stepReplyTo)
+              : step.mediaData
+                ? await sendWhatsAppMedia(reply.chatId, step.mediaData, step.mediaKind, step.mediaName, step.mediaMimeType, stepText, stepReplyTo)
+                : step.imageData
+                  ? await sendWhatsAppImage(reply.chatId, step.imageData, stepText, stepReplyTo)
+                  : await sendWhatsAppText(reply.chatId, stepText, stepReplyTo)
             sentMessages.push(stepSent)
             await rpc('botmg_log_outgoing', {
               p_code: ACCESS_CODE,
@@ -406,6 +438,8 @@ export default async function handler(req, res) {
             ].filter(Boolean).join('\\n\\n')
             sent = await sendWhatsAppText(reply.chatId, fallback, replyToMessage)
           }
+        } else if (reply.mediaData) {
+          sent = await sendWhatsAppMedia(reply.chatId, reply.mediaData, reply.mediaKind, reply.mediaName, reply.mediaMimeType, reply.text || '', replyToMessage)
         } else if (reply.imageData) {
           sent = await sendWhatsAppImage(reply.chatId, reply.imageData, reply.text || '', replyToMessage)
         } else {
