@@ -724,3 +724,12 @@
 .map-option-row>button[aria-label^="Conectar"]:hover{background:#51417e;color:#fff}
 :root[data-theme="dark"] .option-disconnect-btn{border-color:#75454f;color:#ffb4bb}
 :root[data-theme="dark"] .option-disconnect-btn:hover{background:#3b252d}
+
+
+/* Seletor claro entre botões rápidos nativos e menu de lista */
+.choice-format-field{padding:10px 9px!important;margin:10px 10px 8px!important;border:1px solid var(--border,#dedbe8)!important;border-radius:9px!important;background:var(--surface-soft,#faf9fd)!important;gap:7px!important}
+.choice-format-field select{width:100%;min-height:36px;padding:8px 10px;border:1px solid var(--border,#dedbe8);border-radius:7px;background:var(--surface,#fff);color:var(--text,#343044);font:inherit;font-size:11px}
+.choice-format-field small{font-size:9px;line-height:1.5;font-weight:400;color:var(--muted,#89869b)}
+:root[data-theme="dark"] .choice-format-field{background:#1b1b29!important;border-color:#343348!important}
+:root[data-theme="dark"] .choice-format-field select{background:#222233;border-color:#3b394f;color:#eeeaf8}
+:root[data-theme="dark"] .choice-format-field small{color:#b0aec2}
