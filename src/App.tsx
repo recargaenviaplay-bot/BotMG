@@ -652,11 +652,11 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   if(publish&&flowId!=='botmg-main-flow'&&normalizedTriggers.length===0){notify('Defina ao menos um gatilho antes de publicar este fluxo.');return false}
   const currentStatus=flowList.find(flow=>flow.id===flowId)?.status||'draft'
   const nextStatus=publish?'active':currentStatus
-  const response=await fetch('/api/botmg/sync',{
+  const response=await fetch('/api/botmg/flow',{
    method:'POST',
    headers:{'Content-Type':'application/json','X-BOTMG-Access':accessCode},
    body:JSON.stringify({flow:{id:flowId,name:flowTitle.trim(),description:'',flow_data:{blocks,connections,triggers:normalizedTriggers},status:nextStatus}}),
-   signal:AbortSignal.timeout(20000)
+   signal:AbortSignal.timeout(30000)
   })
   let data:{error?:string;ok?:boolean}
   try{data=await response.json() as {error?:string;ok?:boolean}}
