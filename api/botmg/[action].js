@@ -82,6 +82,34 @@ async function getWhatsAppContactSaved(chatId) {
   }
 }
 
+async function sendWhatsAppPixKey(chatId, pixKey, replyTo) {
+  const key = String(pixKey?.key || pixKey || '').trim()
+  if (!key) throw new Error('A chave Pix está vazia.')
+  const response = await fetch(`${BASE_URL}/api/sendPixKey`, {
+    method: 'POST',
+    headers: { 'X-Api-Key': WAHA_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
+    body: JSON.stringify({
+      session: WAHA_SESSION,
+      chatId,
+      key,
+      keyType: pixKey?.keyType || 'EVP',
+      name: pixKey?.name || 'BOTMG',
+      instructions: pixKey?.instructions || 'Use esta chave para realizar o pagamento.',
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+    signal: AbortSignal.timeout(25000),
+  })
+  const body = await response.text()
+  let data
+  try { data = body ? JSON.parse(body) : {} } catch { data = { message: 'Resposta inválida do WPPConnect.' } }
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || `WPPConnect respondeu HTTP ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
 async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
   const code = String(copyButton.code || '').trim()
   if (!code) throw new Error('O texto ou código do botão de copiar está vazio.')
@@ -354,7 +382,7 @@ export default async function handler(req, res) {
             const stepReplyTo = stepIndex === 0 ? replyToMessage : undefined
             const stepText = String(step.text || '')
             let stepSent
-            if (step.copyButton) {
+            if (step.pixKey) {\n              stepSent = await sendWhatsAppPixKey(reply.chatId, step.pixKey, stepReplyTo)\n            } else if (step.copyButton) {
               try {
                 stepSent = await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
               } catch (copyError) {
@@ -381,7 +409,7 @@ export default async function handler(req, res) {
           }
           return res.status(200).json({ accepted: true, replied: sentMessages.length > 0, sentCount: sentMessages.length, interactive: false })
         }
-        if (reply.copyButton) {
+        if (reply.pixKey) {\n          sent = await sendWhatsAppPixKey(reply.chatId, reply.pixKey, replyToMessage)\n          interactive = true\n        } else if (reply.copyButton) {
           try {
             sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
             interactive = true
