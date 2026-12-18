@@ -113,7 +113,8 @@ async function sendWhatsAppButtons(chatId, buttons, replyTo, message) {
   if (!Array.isArray(buttons) || buttons.length < 1 || buttons.length > 3) {
     throw new Error('A mensagem de botões precisa ter entre 1 e 3 opções.')
   }
-  const response = await fetch(`${BASE_URL}/api/sendButtons`, {
+  // WAHA documenta botões de resposta em /api/send/buttons/reply (motor WEBJS).
+  const response = await fetch(`${BASE_URL}/api/send/buttons/reply`, {
     method: 'POST',
     headers: {
       'X-Api-Key': WAHA_API_KEY,
