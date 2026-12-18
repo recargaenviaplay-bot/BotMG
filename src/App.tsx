@@ -161,21 +161,31 @@ function App() {
     if (!backendReady || !waAccessCode) return
     let active = true
     let inFlight = false
+    let lastRefreshAt = 0
     const refreshSharedData = async () => {
-      if (inFlight || document.visibilityState === 'hidden') return
+      if (inFlight || document.visibilityState === 'hidden' || Date.now() - lastRefreshAt < 15000) return
       inFlight = true
+      lastRefreshAt = Date.now()
       const versionAtStart = localWriteVersion.current
       try {
-        const response = await fetch('/api/botmg/snapshot',{cache:'no-store',headers:{'X-BOTMG-Access':waAccessCode}})
+        const response = await fetch('/api/botmg/snapshot-light',{cache:'no-store',headers:{'X-BOTMG-Access':waAccessCode}})
         const data = await response.json() as {commands?:BotCommand[];templates?:MessageTemplate[];flows?:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[];triggers?:string[]};status:string}[];settings?:Partial<AutomationSettings>;error?:string}
         if (!response.ok) throw new Error(data.error || 'Falha ao atualizar os dados compartilhados.')
         if (!active) return
         const canApplyServerData = pendingWrites.current === 0 && localWriteVersion.current === versionAtStart
         const nextCommands=Array.isArray(data.commands)?await Promise.all(data.commands.map(async command=>({...command,image:await normalizeWhatsAppImageData(command.image||'')}))):[]
         if (!active) return
-        if (canApplyServerData) setCommands(current=>JSON.stringify(current)===JSON.stringify(nextCommands)?current:nextCommands)
+        if (canApplyServerData) setCommands(current=>{
+          const cachedImages=new Map(current.map(command=>[String(command.id),command.image||'']))
+          const merged=nextCommands.map(command=>({...command,image:command.image||cachedImages.get(String(command.id))||''}))
+          return JSON.stringify(current)===JSON.stringify(merged)?current:merged
+        })
         const nextTemplates=Array.isArray(data.templates)?data.templates:[]
-        if (canApplyServerData) setMessageTemplates(current=>JSON.stringify(current)===JSON.stringify(nextTemplates)?current:nextTemplates)
+        if (canApplyServerData) setMessageTemplates(current=>{
+          const cachedImages=new Map(current.map(template=>[String(template.id),template.image||'']))
+          const merged=nextTemplates.map(template=>({...template,image:template.image||cachedImages.get(String(template.id))||''}))
+          return JSON.stringify(current)===JSON.stringify(merged)?current:merged
+        })
         const nextFlows=Array.isArray(data.flows)?data.flows:[]
         setServerFlows(current=>JSON.stringify(current)===JSON.stringify(nextFlows)?current:nextFlows)
         if (data.settings) {
