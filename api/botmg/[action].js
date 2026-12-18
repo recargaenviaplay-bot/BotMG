@@ -50,7 +50,7 @@ async function sendWhatsAppText(chatId, text, replyTo) {
       session: WAHA_SESSION,
       chatId,
       text,
-      ...( /https?:\\/\\//i.test(String(text || '')) ? { linkPreview: true } : {}),
+      ...( /https?:\/\//i.test(String(text || '')) ? { linkPreview: true } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
     signal: AbortSignal.timeout(20000),
@@ -201,16 +201,16 @@ async function sendWhatsAppList(chatId, message, replyTo) {
 async function sendWhatsAppMedia(chatId, mediaData, mediaKind, filename, mimeType, caption, replyTo) {
   const raw = String(mediaData || '')
   let file
-  const dataUrl = /^data:([^;]+);base64,([A-Za-z0-9+/=\\r\\n]+)$/.exec(raw)
+  const dataUrl = /^data:([^;]+);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(raw)
   if (dataUrl) {
-    file = { mimetype: mimeType || dataUrl[1], filename: filename || `botmg.${(mimeType || dataUrl[1]).split('/')[1] || 'bin'}`, data: dataUrl[2].replace(/\\s/g, '') }
-  } else if (/^https:\\/\\//i.test(raw)) {
+    file = { mimetype: mimeType || dataUrl[1], filename: filename || `botmg.${(mimeType || dataUrl[1]).split('/')[1] || 'bin'}`, data: dataUrl[2].replace(/\s/g, '') }
+  } else if (/^https:\/\//i.test(raw)) {
     file = { mimetype: mimeType || (mediaKind === 'Vídeo' ? 'video/mp4' : mediaKind === 'Áudio' ? 'audio/mpeg' : 'application/octet-stream'), filename: filename || 'botmg-media', url: raw }
   } else {
     throw new Error('O arquivo precisa ser carregado ou possuir um link HTTPS válido.')
   }
   const endpoint = mediaKind === 'Imagem' ? 'sendImage' : mediaKind === 'Vídeo' ? 'sendVideo' : mediaKind === 'Áudio' ? 'sendVoice' : 'sendFile'
-  const payload = { session: WAHA_SESSION, chatId, file, ...(mediaKind === 'Áudio' ? { convert: true } : { caption: caption || '' }), ...(replyTo ? { reply_to: replyTo } : {}) }
+  const payload = { session: WAHA_SESSION, chatId, file, ...(mediaKind === 'Áudio' || mediaKind === 'Vídeo' ? { convert: true } : { caption: caption || '' }), ...(replyTo ? { reply_to: replyTo } : {}) }
   const response = await fetch(`${BASE_URL}/api/${endpoint}`, {
     method: 'POST',
     headers: { 'X-Api-Key': WAHA_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
