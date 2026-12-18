@@ -97,6 +97,8 @@ function App() {
   const [accessCodeInput,setAccessCodeInput] = useState('')
   const [accessCodeSaving,setAccessCodeSaving] = useState(false)
   const waRefreshInFlight = useRef(false)
+  const localWriteVersion = useRef(0)
+  const pendingWrites = useRef(0)
   const [backendReady,setBackendReady] = useState(false)
   const syncQueue = useRef<Promise<void>>(Promise.resolve())
   const [automationSettings,setAutomationSettings] = useState<AutomationSettings>(DEFAULT_AUTOMATION_SETTINGS)
@@ -146,16 +148,18 @@ function App() {
     if (!backendReady || !waAccessCode) return
     let active = true
     const refreshSharedData = async () => {
+      const versionAtStart = localWriteVersion.current
       try {
         const response = await fetch('/api/botmg/snapshot',{cache:'no-store',headers:{'X-BOTMG-Access':waAccessCode}})
         const data = await response.json() as {commands?:BotCommand[];templates?:MessageTemplate[];flows?:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[];triggers?:string[]};status:string}[];settings?:Partial<AutomationSettings>;error?:string}
         if (!response.ok) throw new Error(data.error || 'Falha ao atualizar os dados compartilhados.')
         if (!active) return
+        const canApplyServerData = pendingWrites.current === 0 && localWriteVersion.current === versionAtStart
         const nextCommands=Array.isArray(data.commands)?await Promise.all(data.commands.map(async command=>({...command,image:await normalizeWhatsAppImageData(command.image||'')}))):[]
         if (!active) return
-        setCommands(current=>JSON.stringify(current)===JSON.stringify(nextCommands)?current:nextCommands)
+        if (canApplyServerData) setCommands(current=>JSON.stringify(current)===JSON.stringify(nextCommands)?current:nextCommands)
         const nextTemplates=Array.isArray(data.templates)?data.templates:[]
-        setMessageTemplates(current=>JSON.stringify(current)===JSON.stringify(nextTemplates)?current:nextTemplates)
+        if (canApplyServerData) setMessageTemplates(current=>JSON.stringify(current)===JSON.stringify(nextTemplates)?current:nextTemplates)
         const nextFlows=Array.isArray(data.flows)?data.flows:[]
         setServerFlows(current=>JSON.stringify(current)===JSON.stringify(nextFlows)?current:nextFlows)
         if (data.settings) {
@@ -300,6 +304,8 @@ function App() {
   }
   const notify=(s:string)=>{setToast(s);window.setTimeout(()=>setToast(''),2600)}
   const persistBotData = (payload:unknown):Promise<void> => {
+    localWriteVersion.current += 1
+    pendingWrites.current += 1
     const request = syncQueue.current.then(async () => {
       const response = await fetch('/api/botmg/sync',{
         method:'POST',
@@ -310,6 +316,7 @@ function App() {
       if (!response.ok) throw new Error(data.error || ('O servidor recusou salvar as alterações (HTTP '+response.status+').'))
       if (data.ok !== true) throw new Error(data.error || 'O servidor não confirmou a gravação no banco de dados.')
     })
+    request.then(() => { pendingWrites.current -= 1 }, () => { pendingWrites.current -= 1 })
     syncQueue.current = request.catch(() => {})
     return request
   }
