@@ -743,3 +743,11 @@
 .flow-media-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:10px;color:var(--text,#eee)}
 .flow-media-selected span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .flow-media-selected button{flex-shrink:0;border:0;background:transparent;color:var(--danger,#e47a87);font-size:10px;cursor:pointer}
+
+
+/* BOTMG: controle de recolher/expandir fixo no rodapé da barra lateral */
+.sidebar{position:sticky}
+.sidebar>.sidebar-toggle{position:static;flex:0 0 38px;width:38px;height:38px;margin:12px 0 2px auto;border:1px solid #34344a;border-radius:10px;background:#202036;color:#aaa8c4;display:grid;place-items:center}
+.sidebar>.sidebar-toggle:hover{background:#30294a;color:#fff}
+.sidebar-collapsed .sidebar>.sidebar-toggle{align-self:center;margin:12px 0 2px;width:40px;height:38px}
+@media(max-width:760px){.sidebar>.sidebar-toggle{width:38px;height:38px;margin-left:auto}.sidebar-collapsed .sidebar>.sidebar-toggle{margin-left:0}}
