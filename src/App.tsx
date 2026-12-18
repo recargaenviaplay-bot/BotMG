@@ -646,7 +646,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
     if(option.action==='url'&&(!option.url||!/^https:\/\//i.test(option.url))){notify('Cada opção do tipo link precisa de um endereço HTTPS válido.');return false}
     if(option.action==='whatsapp'&&!/^[0-9]{8,15}$/.test(String(option.phone||'').replace(/\D/g,''))){notify('Confira o telefone com DDI e DDD de cada opção WhatsApp.');return false}
     if(option.action==='pix'&&!String(option.pixKey||'').trim()){notify('Informe a chave Pix de cada opção configurada como Pix.');return false}
-    if(option.action==='block'&&(!option.targetBlockId||!blocks.some(target=>target.id===option.targetBlockId))){notify('Defina um bloco de destino válido para cada opção.');return false}
+    if(option.action==='block'&&option.targetBlockId!=null&&!blocks.some(target=>target.id===option.targetBlockId)){notify('O bloco de destino selecionado para uma opção não existe mais. Escolha outro destino ou deixe a opção sem destino.');return false}
    }
   }
   if(publish&&flowId!=='botmg-main-flow'&&normalizedTriggers.length===0){notify('Defina ao menos um gatilho antes de publicar este fluxo.');return false}
