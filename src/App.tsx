@@ -673,6 +673,9 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   setSaved(true)
   notify(publish?'Fluxo publicado e confirmado no banco de dados.':'Alterações salvas e confirmadas no banco de dados.')
   return true
+  }catch(error){
+   notify(error instanceof Error?error.message:'Não foi possível salvar o fluxo. Tente novamente.')
+   return false
   }finally{setSavingFlow(false)}
  }
  const startTest=()=>{const start=blocks.find(b=>b.isStart)||blocks.find(b=>b.id===1)||blocks[0];if(!start){notify('Adicione um bloco para iniciar o teste.');return}setTestBlockId(start.id);setTestEnded(false);setTestLog([]);setTesting(true)}
