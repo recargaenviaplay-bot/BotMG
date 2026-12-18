@@ -135,7 +135,7 @@ function App() {
   }, [waAccessCode])
   useEffect(() => {
     if (!backendReady || !waAccessCode) return
-    const payload = {commands,templates:messageTemplates,settings:{mode:'automatic',...automationSettingsRef.current,reply_unknown:false}}
+    const payload = {commands,settings:{mode:'automatic',...automationSettingsRef.current,reply_unknown:false}}
     void persistBotData(payload)
       .then(() => setWaError(''))
       .catch(error => {
@@ -143,7 +143,18 @@ function App() {
         setWaError(message)
         notify(message)
       })
-  }, [commands,messageTemplates,backendReady,waAccessCode])
+  }, [commands,backendReady,waAccessCode])
+  useEffect(() => {
+    if (!backendReady || !waAccessCode) return
+    const payload = {templates:messageTemplates}
+    void persistBotData(payload)
+      .then(() => setWaError(''))
+      .catch(error => {
+        const message = error instanceof Error ? error.message : 'Não foi possível sincronizar as alterações com o servidor BOTMG.'
+        setWaError(message)
+        notify(message)
+      })
+  }, [messageTemplates,backendReady,waAccessCode])
   useEffect(() => {
     if (!backendReady || !waAccessCode) return
     let active = true
@@ -334,7 +345,7 @@ function App() {
   const toggleCommand=(id:number|string)=>setCommands(v=>v.map(c=>c.id===id?{...c,status:!c.status}:c))
   const saveReadyMessage=()=>{if(!readyName.trim()||!readyText.trim()){notify('Informe um nome e o texto da mensagem.');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:readyName.trim(),caption:readyText,image:'',category:READY_CATEGORY}]);setReadyName('');setReadyText('');setReadyModal(false);notify('Mensagem pronta salva!')}
   const saveMessageTemplate=()=>{if(!templateName.trim()||(!templateCaption.trim()&&!templateImage)){notify('Informe um nome e uma legenda ou imagem.');return}if(editingTemplateId){setMessageTemplates(v=>v.map(t=>t.id===editingTemplateId?{...t,name:templateName.trim(),caption:templateCaption,image:templateImage}:t));setEditingTemplateId(null);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo atualizado!');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:templateName.trim(),caption:templateCaption,image:templateImage,category:''}]);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo salvo na biblioteca!')}
-  const removeMessageTemplate=(id:string)=>{const item=messageTemplates.find(t=>t.id===id);if(!item)return;setDeleteConfirmation({name:item.name,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextTemplates=messageTemplates.filter(t=>t.id!==id);try{await persistBotData({commands,templates:nextTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}});setMessageTemplates(nextTemplates);notify('Modelo excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o modelo do banco.')}}})}
+  const removeMessageTemplate=(id:string)=>{const item=messageTemplates.find(t=>t.id===id);if(!item)return;setDeleteConfirmation({name:item.name,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextTemplates=messageTemplates.filter(t=>t.id!==id);try{await persistBotData({templates:nextTemplates});setMessageTemplates(nextTemplates);notify('Modelo excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o modelo do banco.')}}})}
   const processCommandImage=async(file:File)=>{
     setCommandImage(file)
     setProcessingCommandImage(true)
@@ -375,7 +386,7 @@ function App() {
     const nextCommands=editingCommandId===null?[...commands,item]:commands.map(c=>c.id===editingCommandId?item:c)
     setSavingCommand(true)
     try{
-      await persistBotData({commands:nextCommands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}})
+      await persistBotData({commands:nextCommands,settings:{mode:'automatic',...automationSettings,reply_unknown:false}})
       setCommands(nextCommands)
       setWaError('')
       resetCommandForm()
@@ -388,7 +399,7 @@ function App() {
     }finally{setSavingCommand(false)}
   }
   const editCommand=(c:BotCommand)=>{setEditingCommandId(c.id);setNewCmd(c.cmd);setNewTitle(c.title);setTriggerType(c.trigger);setResponseTime(c.responseTime||'3 segundos');setResponseText(c.desc);setCommandEnabled(c.status);setSelectedCommandGroups(c.targetGroups||[]);setGroupSearch('');setCommandImageData(c.image||'');setCommandImage(null);setModal(true)}
-  const deleteCommand=(id:number|string)=>{const item=commands.find(c=>c.id===id);if(!item)return;setDeleteConfirmation({name:item.title||item.cmd,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextCommands=commands.filter(c=>c.id!==id);try{await persistBotData({commands:nextCommands,templates:messageTemplates,settings:{mode:'automatic',...automationSettings,reply_unknown:false}});setCommands(nextCommands);notify('Comando excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o comando do banco.')}}})}
+  const deleteCommand=(id:number|string)=>{const item=commands.find(c=>c.id===id);if(!item)return;setDeleteConfirmation({name:item.title||item.cmd,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextCommands=commands.filter(c=>c.id!==id);try{await persistBotData({commands:nextCommands,settings:{mode:'automatic',...automationSettings,reply_unknown:false}});setCommands(nextCommands);notify('Comando excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o comando do banco.')}}})}
 
   const page = () => {
     if(active==='Visão geral') return <Dashboard setActive={setActive}/>
