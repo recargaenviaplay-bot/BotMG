@@ -479,7 +479,16 @@ export default async function handler(req, res) {
         p_code: ACCESS_CODE,
         p_payload: req.body || {},
       })
-      return res.status(200).json(data)
+      // A resolved RPC is the authoritative success signal. Normalize the response
+      // so every client receives a stable boolean even if PostgREST wraps JSONB.
+      const result = Array.isArray(data) ? data[0] : data
+      if (result && typeof result === 'object' && result.ok === false) {
+        return res.status(502).json({ error: result.error || 'O banco não confirmou a gravação.', ok: false })
+      }
+      return res.status(200).json({
+        ...(result && typeof result === 'object' ? result : {}),
+        ok: true,
+      })
     }
 
     return res.status(404).json({ error: 'Ação BOTMG não encontrada.' })
