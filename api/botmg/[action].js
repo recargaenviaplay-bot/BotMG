@@ -50,6 +50,7 @@ async function sendWhatsAppText(chatId, text, replyTo) {
       session: WAHA_SESSION,
       chatId,
       text,
+      ...( /https?:\\/\\//i.test(String(text || '')) ? { linkPreview: true } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
     signal: AbortSignal.timeout(20000),
@@ -209,7 +210,7 @@ async function sendWhatsAppMedia(chatId, mediaData, mediaKind, filename, mimeTyp
     throw new Error('O arquivo precisa ser carregado ou possuir um link HTTPS válido.')
   }
   const endpoint = mediaKind === 'Imagem' ? 'sendImage' : mediaKind === 'Vídeo' ? 'sendVideo' : mediaKind === 'Áudio' ? 'sendVoice' : 'sendFile'
-  const payload = { session: WAHA_SESSION, chatId, file, ...(mediaKind === 'Áudio' ? {} : { caption: caption || '' }), ...(replyTo ? { reply_to: replyTo } : {}) }
+  const payload = { session: WAHA_SESSION, chatId, file, ...(mediaKind === 'Áudio' ? { convert: true } : { caption: caption || '' }), ...(replyTo ? { reply_to: replyTo } : {}) }
   const response = await fetch(`${BASE_URL}/api/${endpoint}`, {
     method: 'POST',
     headers: { 'X-Api-Key': WAHA_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
