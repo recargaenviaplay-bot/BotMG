@@ -751,3 +751,14 @@
 .sidebar>.sidebar-toggle:hover{background:#30294a;color:#fff}
 .sidebar-collapsed .sidebar>.sidebar-toggle{align-self:center;margin:12px 0 2px;width:40px;height:38px}
 @media(max-width:760px){.sidebar>.sidebar-toggle{width:38px;height:38px;margin-left:auto}.sidebar-collapsed .sidebar>.sidebar-toggle{margin-left:0}}
+
+/* BOTMG: seletor no padrão do painel (substitui o select nativo do navegador) */
+.panel-select{position:relative;width:100%;min-width:0}
+.panel-select-trigger{width:100%;min-height:36px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border,#e8e7ef);border-radius:8px;background:var(--surface,#fff);color:var(--text,#4c4b60);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.panel-select-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel-select-trigger:hover,.panel-select-trigger[aria-expanded="true"]{border-color:#7359d1}
+.panel-select-menu{position:absolute;z-index:50;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:260px;overflow-y:auto;border:1px solid var(--border,#e8e7ef);border-radius:10px;background:var(--surface,#fff);box-shadow:0 12px 30px rgba(20,18,40,.18)}
+.panel-select-option{padding:8px 10px;border-radius:7px;font-size:12px;color:var(--text,#4c4b60);cursor:pointer}
+.panel-select-option:hover{background:rgba(115,89,209,.12)}
+.panel-select-option.active{background:rgba(115,89,209,.18);color:#7359d1;font-weight:700}
+:root[data-theme="dark"] .panel-select-option.active,:root:not([data-theme="light"]) .panel-select-option.active{color:#d8ccff}
