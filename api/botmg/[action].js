@@ -387,7 +387,7 @@ export default async function handler(req, res) {
             interactive = true
           } catch (copyError) {
             console.error('[BOTMG] WAHA copy button failed; sending selectable text fallback', String(copyError?.message || 'Unknown copy button error').slice(0, 500))
-            const copyText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code].filter(Boolean).join('\\n\\n')
+            const copyText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code].filter(Boolean).join('\n\n')
             sent = await sendWhatsAppText(reply.chatId, copyText, replyToMessage)
             interactive = false
           }
