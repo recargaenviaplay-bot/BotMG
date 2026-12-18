@@ -359,7 +359,7 @@ export default async function handler(req, res) {
                 stepSent = await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
               } catch (copyError) {
                 console.error('[BOTMG] WAHA copy button failed; sending selectable text fallback', String(copyError?.message || 'Unknown copy button error').slice(0, 500))
-                stepSent = await sendWhatsAppText(reply.chatId, [step.copyButton.title, step.copyButton.description, step.copyButton.code].filter(Boolean).join('\\n\\n'), stepReplyTo)
+                stepSent = await sendWhatsAppText(reply.chatId, [step.copyButton.title, step.copyButton.description, step.copyButton.code].filter(Boolean).join('\n\n'), stepReplyTo)
               }
             } else if (step.mediaData) {
               stepSent = await sendWhatsAppMedia(reply.chatId, step.mediaData, step.mediaKind, step.mediaName, step.mediaMimeType, stepText, stepReplyTo)
