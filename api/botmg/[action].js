@@ -83,42 +83,17 @@ async function getWhatsAppContactSaved(chatId) {
 }
 
 async function sendWhatsAppCopyButton(chatId, copyButton, replyTo) {
-  // Nexos WAHA NOWEB patch: __NEXOS_PIX__ is intercepted inside
-  // sendButtonMessage and converted to WhatsApp native payment_info/pix_static_code.
   const code = String(copyButton.code || '').trim()
-  if (!code) throw new Error('A chave Pix do botão está vazia.')
-
-  const digits = code.replace(/\D/g, '')
-  let keyType = 'EVP'
-  if (code.includes('@')) keyType = 'EMAIL'
-  else if (digits.length === 11) keyType = 'CPF'
-  else if (digits.length === 14) keyType = 'CNPJ'
-  else if (digits.length >= 10 && digits.length <= 13) keyType = 'PHONE'
-
-  const metadata = Buffer.from(JSON.stringify({
-    keyType,
-    receiverName: String(copyButton.title || 'PIX').trim() || 'PIX',
-  })).toString('base64url')
-
+  if (!code) throw new Error('O texto ou código do botão de copiar está vazio.')
   const response = await fetch(`${BASE_URL}/api/sendButtons`, {
     method: 'POST',
-    headers: {
-      'X-Api-Key': WAHA_API_KEY,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'ngrok-skip-browser-warning': 'true',
-    },
+    headers: { 'X-Api-Key': WAHA_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json', 'ngrok-skip-browser-warning': 'true' },
     body: JSON.stringify({
       session: WAHA_SESSION,
       chatId,
-      header: copyButton.title || 'PIX',
+      header: copyButton.title || 'Copiar texto',
       body: copyButton.description || '',
-      buttons: [{
-        type: 'copy',
-        id: `__NEXOS_PIX__:${metadata}`,
-        text: copyButton.buttonText || 'Copiar chave Pix',
-        copyCode: code,
-      }],
+      buttons: [{ type: 'copy', id: 'botmg_copy_text', text: copyButton.buttonText || 'Copiar', copyCode: code }],
       ...(replyTo ? { reply_to: replyTo } : {}),
     }),
     signal: AbortSignal.timeout(25000),
@@ -378,13 +353,21 @@ export default async function handler(req, res) {
             // Somente a primeira mensagem cita o texto que iniciou o fluxo.
             const stepReplyTo = stepIndex === 0 ? replyToMessage : undefined
             const stepText = String(step.text || '')
-            const stepSent = step.copyButton
-              ? await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
-              : step.mediaData
-                ? await sendWhatsAppMedia(reply.chatId, step.mediaData, step.mediaKind, step.mediaName, step.mediaMimeType, stepText, stepReplyTo)
-                : step.imageData
-                  ? await sendWhatsAppImage(reply.chatId, step.imageData, stepText, stepReplyTo)
-                  : await sendWhatsAppText(reply.chatId, stepText, stepReplyTo)
+            let stepSent
+            if (step.copyButton) {
+              try {
+                stepSent = await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
+              } catch (copyError) {
+                console.error('[BOTMG] WAHA copy button failed; sending selectable text fallback', String(copyError?.message || 'Unknown copy button error').slice(0, 500))
+                stepSent = await sendWhatsAppText(reply.chatId, [step.copyButton.title, step.copyButton.description, step.copyButton.code].filter(Boolean).join('\\n\\n'), stepReplyTo)
+              }
+            } else if (step.mediaData) {
+              stepSent = await sendWhatsAppMedia(reply.chatId, step.mediaData, step.mediaKind, step.mediaName, step.mediaMimeType, stepText, stepReplyTo)
+            } else if (step.imageData) {
+              stepSent = await sendWhatsAppImage(reply.chatId, step.imageData, stepText, stepReplyTo)
+            } else {
+              stepSent = await sendWhatsAppText(reply.chatId, stepText, stepReplyTo)
+            }
             sentMessages.push(stepSent)
             await rpc('botmg_log_outgoing', {
               p_code: ACCESS_CODE,
@@ -399,14 +382,15 @@ export default async function handler(req, res) {
           return res.status(200).json({ accepted: true, replied: sentMessages.length > 0, sentCount: sentMessages.length, interactive: false })
         }
         if (reply.copyButton) {
-          // A chave Pix deve chegar como mensagem de texto comum, exatamente como cadastrada.
-          // Não enviar cartão de pagamento nem botão interativo de copiar.
-          const pixText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code]
-            .filter(value => value !== undefined && value !== null && String(value).length > 0)
-            .map(value => String(value))
-            .join('\n\n')
-          sent = await sendWhatsAppText(reply.chatId, pixText, replyToMessage)
-          interactive = false
+          try {
+            sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
+            interactive = true
+          } catch (copyError) {
+            console.error('[BOTMG] WAHA copy button failed; sending selectable text fallback', String(copyError?.message || 'Unknown copy button error').slice(0, 500))
+            const copyText = [reply.copyButton.title, reply.copyButton.description, reply.copyButton.code].filter(Boolean).join('\\n\\n')
+            sent = await sendWhatsAppText(reply.chatId, copyText, replyToMessage)
+            interactive = false
+          }
         } else if (reply.buttons) {
           try {
             sent = await sendWhatsAppButtons(reply.chatId, reply.buttons, replyToMessage, reply.text)
