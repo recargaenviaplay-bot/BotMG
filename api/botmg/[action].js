@@ -396,11 +396,34 @@ export default async function handler(req, res) {
             sent = await sendWhatsAppButtons(reply.chatId, reply.buttons, replyToMessage, reply.text)
             interactive = true
           } catch (buttonsError) {
-            console.error('[BOTMG] WAHA sendButtons failed', {
+            console.error('[BOTMG] WAHA sendButtons failed; trying interactive list fallback', {
               status: buttonsError?.status || null,
               message: String(buttonsError?.message || 'Unknown sendButtons error').slice(0, 500),
             })
-            sent = await sendWhatsAppText(reply.chatId, [reply.text, ...reply.buttons.map((button, index) => `${index + 1}. ${button.text}`)].filter(Boolean).join('\\n'), replyToMessage)
+            const fallbackList = {
+              title: 'Escolha uma opção',
+              description: reply.text || '',
+              button: 'Ver opções',
+              sections: [{
+                title: 'Opções',
+                rows: reply.buttons.map((button, index) => ({
+                  title: String(button.text || `Opção ${index + 1}`).slice(0, 24),
+                  rowId: String(button.id || `botmg_option_${index + 1}`),
+                  description: null,
+                })),
+              }],
+            }
+            try {
+              sent = await sendWhatsAppList(reply.chatId, fallbackList, replyToMessage)
+              interactive = true
+            } catch (listError) {
+              console.error('[BOTMG] WAHA interactive list fallback failed; sending numbered text', {
+                status: listError?.status || null,
+                message: String(listError?.message || 'Unknown sendList error').slice(0, 500),
+              })
+              sent = await sendWhatsAppText(reply.chatId, [reply.text, ...reply.buttons.map((button, index) => `${index + 1}. ${button.text}`), 'Responda com o número da opção.'].filter(Boolean).join('\\n'), replyToMessage)
+              interactive = false
+            }
           }
         } else if (reply.list) {
           if (reply.text) {
