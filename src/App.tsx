@@ -155,10 +155,15 @@ function App() {
         notify(message)
       })
   }, [messageTemplates,backendReady,waAccessCode])
+  // Dados compartilhados são carregados na abertura e atualizados ao voltar à aba.
+  // Não consultar o snapshot em loop: ele inclui imagens Base64 e gera tráfego repetido.
   useEffect(() => {
     if (!backendReady || !waAccessCode) return
     let active = true
+    let inFlight = false
     const refreshSharedData = async () => {
+      if (inFlight || document.visibilityState === 'hidden') return
+      inFlight = true
       const versionAtStart = localWriteVersion.current
       try {
         const response = await fetch('/api/botmg/snapshot',{cache:'no-store',headers:{'X-BOTMG-Access':waAccessCode}})
@@ -180,10 +185,20 @@ function App() {
         }
       } catch(error) {
         if (active) setWaError(error instanceof Error?error.message:'Falha ao atualizar dados compartilhados.')
+      } finally {
+        inFlight = false
       }
     }
-    const timer=window.setInterval(()=>{void refreshSharedData()},10000)
-    return ()=>{active=false;window.clearInterval(timer)}
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshSharedData()
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+    }
   },[backendReady,waAccessCode])
   const connected = waStatus === 'WORKING'
   const loadWhatsAppGroups = async () => {
@@ -238,7 +253,7 @@ function App() {
   useEffect(() => {
     if (active !== 'WhatsApp') return
     void refreshWhatsApp()
-    const timer = window.setInterval(() => { void refreshWhatsApp() }, 5000)
+    const timer = window.setInterval(() => { void refreshWhatsApp() }, 30000)
     return () => window.clearInterval(timer)
   }, [active])
   const startWhatsApp = async () => {
