@@ -382,7 +382,9 @@ export default async function handler(req, res) {
             const stepReplyTo = stepIndex === 0 ? replyToMessage : undefined
             const stepText = String(step.text || '')
             let stepSent
-            if (step.pixKey) {\n              stepSent = await sendWhatsAppPixKey(reply.chatId, step.pixKey, stepReplyTo)\n            } else if (step.copyButton) {
+            if (step.pixKey) {
+              stepSent = await sendWhatsAppPixKey(reply.chatId, step.pixKey, stepReplyTo)
+            } else if (step.copyButton) {
               try {
                 stepSent = await sendWhatsAppCopyButton(reply.chatId, step.copyButton, stepReplyTo)
               } catch (copyError) {
@@ -409,7 +411,10 @@ export default async function handler(req, res) {
           }
           return res.status(200).json({ accepted: true, replied: sentMessages.length > 0, sentCount: sentMessages.length, interactive: false })
         }
-        if (reply.pixKey) {\n          sent = await sendWhatsAppPixKey(reply.chatId, reply.pixKey, replyToMessage)\n          interactive = true\n        } else if (reply.copyButton) {
+        if (reply.pixKey) {
+          sent = await sendWhatsAppPixKey(reply.chatId, reply.pixKey, replyToMessage)
+          interactive = true
+        } else if (reply.copyButton) {
           try {
             sent = await sendWhatsAppCopyButton(reply.chatId, reply.copyButton, replyToMessage)
             interactive = true
