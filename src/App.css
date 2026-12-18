@@ -733,3 +733,13 @@
 :root[data-theme="dark"] .choice-format-field{background:#1b1b29!important;border-color:#343348!important}
 :root[data-theme="dark"] .choice-format-field select{background:#222233;border-color:#3b394f;color:#eeeaf8}
 :root[data-theme="dark"] .choice-format-field small{color:#b0aec2}
+
+
+/* Configuração de mídia e links nos blocos do Typebot */
+.flow-media-editor{display:grid;gap:9px;margin:8px 0 12px;padding:12px;border:1px solid var(--border,#343348);border-radius:10px;background:var(--surface-soft,#191927)}
+.flow-media-editor input[type="file"]{display:block;width:100%;margin-top:7px;font-size:11px;color:var(--text,#eee)}
+.flow-media-editor input[type="url"]{width:100%;margin-top:6px;min-height:36px;padding:8px 10px;border:1px solid var(--border,#3b394f);border-radius:7px;background:var(--surface,#222233);color:var(--text,#eee);font:inherit;font-size:11px}
+.flow-media-editor small{display:block;margin-top:5px;font-size:10px;line-height:1.45;color:var(--muted,#aaa7ba)}
+.flow-media-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:10px;color:var(--text,#eee)}
+.flow-media-selected span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flow-media-selected button{flex-shrink:0;border:0;background:transparent;color:var(--danger,#e47a87);font-size:10px;cursor:pointer}
