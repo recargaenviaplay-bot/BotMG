@@ -205,7 +205,7 @@ async function sendWhatsAppMedia(chatId, mediaData, mediaKind, filename, mimeTyp
   if (dataUrl) {
     file = { mimetype: mimeType || dataUrl[1], filename: filename || `botmg.${(mimeType || dataUrl[1]).split('/')[1] || 'bin'}`, data: dataUrl[2].replace(/\s/g, '') }
   } else if (/^https:\/\//i.test(raw)) {
-    file = { mimetype: mimeType || (mediaKind === 'Vídeo' ? 'video/mp4' : mediaKind === 'Áudio' ? 'audio/mpeg' : 'application/octet-stream'), filename: filename || 'botmg-media', url: raw }
+    file = { mimetype: mimeType || (mediaKind === 'Imagem' ? 'image/jpeg' : mediaKind === 'Vídeo' ? 'video/mp4' : mediaKind === 'Áudio' ? 'audio/mpeg' : 'application/octet-stream'), filename: filename || 'botmg-media', url: raw }
   } else {
     throw new Error('O arquivo precisa ser carregado ou possuir um link HTTPS válido.')
   }
