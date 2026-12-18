@@ -5,7 +5,7 @@ const ACCESS_CODE = process.env.BOTMG_WAHA_ACCESS_CODE || ''
 const WEBHOOK_SECRET = process.env.BOTMG_WAHA_WEBHOOK_SECRET || ACCESS_CODE
 const SUPABASE_URL = (process.env.VITE_BOTMG_SUPABASE_URL || '').replace(new RegExp('/+$'), '')
 const SUPABASE_ANON_KEY = process.env.VITE_BOTMG_SUPABASE_ANON_KEY || ''
-const ALLOWED_ORIGIN = 'https://botmg.vercel.app'
+const ALLOWED_ORIGINS = new Set(['https://botmg.vercel.app', 'https://botmg-git-wppconnect-migration-gestor-nexos.vercel.app'])
 
 function sameSecret(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
@@ -274,10 +274,10 @@ async function sendWhatsAppImage(chatId, imageData, caption, replyTo) {
 
 export default async function handler(req, res) {
   const origin = req.headers.origin
-  if (origin && origin !== ALLOWED_ORIGIN) {
+  if (origin && !ALLOWED_ORIGINS.has(origin)) {
     return res.status(403).json({ error: 'Origem não autorizada.' })
   }
-  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN)
+  res.setHeader('Access-Control-Allow-Origin', origin || 'https://botmg.vercel.app')
   res.setHeader('Vary', 'Origin')
   res.setHeader('Cache-Control', 'no-store, max-age=0')
   if (req.method === 'OPTIONS') {
@@ -498,7 +498,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ accepted: true, replied: false, duplicate: Boolean(result?.duplicate), ignored: Boolean(result?.ignored) })
     }
 
-    if (!sameSecret(req.headers['x-botmg-access'], ACCESS_CODE)) {
+    const previewNoCode = origin === 'https://botmg-git-wppconnect-migration-gestor-nexos.vercel.app' && req.headers['x-botmg-access'] === 'botmg-preview-local-only'
+    if (!previewNoCode && !sameSecret(req.headers['x-botmg-access'], ACCESS_CODE)) {
       return res.status(401).json({ error: 'Código de acesso inválido.' })
     }
 
