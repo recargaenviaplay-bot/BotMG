@@ -474,6 +474,19 @@ export default async function handler(req, res) {
       return res.status(200).json({ groups: normalized })
     }
 
+    if (action === 'flow' && req.method === 'POST') {
+      const payload = req.body || {}
+      const data = await rpc('botmg_admin_save_flow', {
+        p_code: ACCESS_CODE,
+        p_flow: payload.flow || {},
+      })
+      const result = Array.isArray(data) ? data[0] : data
+      if (!result || result.ok !== true) {
+        return res.status(502).json({ ok: false, error: result?.error || 'O banco não confirmou o salvamento do fluxo.' })
+      }
+      return res.status(200).json(result)
+    }
+
     if (action === 'sync' && req.method === 'POST') {
       const data = await rpc('botmg_admin_sync', {
         p_code: ACCESS_CODE,
