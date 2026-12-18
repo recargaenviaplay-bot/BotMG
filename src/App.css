@@ -713,3 +713,14 @@
 .connection-insert-picker{position:absolute!important;z-index:150!important;pointer-events:auto!important;max-height:340px!important;overflow-y:auto!important;}
 .connection-insert-picker button{position:relative!important;z-index:151!important;pointer-events:auto!important;cursor:pointer!important;}
 .connection-insert-picker .block-picker-grid button{min-height:34px!important;}
+
+
+/* Flow links: explicit connect and disconnect controls for each menu option */
+.option-destination-field{display:flex!important;flex-direction:row!important;align-items:flex-end!important;gap:7px!important}
+.option-destination-field>label{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.option-disconnect-btn{flex:0 0 auto;min-height:34px;padding:0 9px;border:1px solid #d7a5aa;border-radius:7px;background:transparent;color:#b34c5a;font-size:10px;font-weight:700;cursor:pointer}
+.option-disconnect-btn:hover{background:#fff0f1;border-color:#c65b67}
+.map-option-row>button[aria-label^="Conectar"]{border-color:#8b73dc;background:#30294a;color:#d9ccff}
+.map-option-row>button[aria-label^="Conectar"]:hover{background:#51417e;color:#fff}
+:root[data-theme="dark"] .option-disconnect-btn{border-color:#75454f;color:#ffb4bb}
+:root[data-theme="dark"] .option-disconnect-btn:hover{background:#3b252d}
