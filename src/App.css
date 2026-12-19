@@ -798,3 +798,12 @@
 .login-card input{background:#171725;border:1px solid #3b394f;border-radius:8px;color:#eeeaf8;padding:9px 10px;font-size:13px}
 .login-card .btn{margin-top:4px;justify-content:center}
 .login-error{color:#ff8a8a;font-size:11px;margin:0}
+
+/* BOTMG: listas padronizadas de fluxos, mensagens prontas e comandos */
+.commands-page .command-item>.switch{flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:21px!important;border-radius:999px!important;padding:0!important}
+.commands-page .command-item>.switch i{width:15px!important;height:15px!important;top:3px!important;left:3px!important}
+.commands-page .command-item>.switch.on i{transform:translateX(15px)!important}
+.commands-page .command-item>.command-edit-btn,.commands-page .command-item>.command-delete-btn{flex:0 0 auto!important}
+.commands-page .command-item{min-width:0}
+.commands-page .command-item-main{min-width:0;overflow:hidden}
+.commands-page .command-item-name{min-width:0}
