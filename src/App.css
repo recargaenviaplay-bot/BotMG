@@ -767,3 +767,24 @@
 :root[data-theme="light"] .panel-select-option{color:#4c4b60}
 :root[data-theme="light"] .panel-select-option:hover{background:#f5f2ff}
 :root[data-theme="light"] .panel-select-option.active{background:#efecfb;color:#765bd2}
+
+/* Visão geral: atividade real */
+.dash-bars{margin-top:14px;height:150px;display:flex;align-items:flex-end;gap:8px;padding:0 4px;border-bottom:1px solid #f0eff5}
+.dash-bar-col{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px}
+.dash-bar-pair{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.dash-bar-pair .dash-bar{width:40%;min-height:2px;border-radius:4px 4px 0 0;display:block}
+.dash-bar.in{background:#8c73e6}
+.dash-bar.out{background:#cdbfff}
+.dash-bar-col>span{font-size:9px;color:#a1a0af;text-transform:capitalize}
+.dash-legend{display:flex;gap:14px;margin-top:8px;font-size:9px;color:#77768b}
+.dash-legend span{display:flex;align-items:center;gap:6px}
+.dash-legend .dash-bar{width:8px;height:8px;border-radius:2px;display:inline-block}
+.dash-recent{margin-top:14px;display:flex;flex-direction:column;gap:2px}
+.dash-recent>b{font-size:10px;color:#4a4960;margin-bottom:4px}
+.dash-recent-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #f2f1f6}
+.dash-recent-item>div{flex:1;min-width:0}
+.dash-recent-item small{font-size:9px;color:#a1a0af}
+.dash-recent-item p{margin:3px 0 0;font-size:10px;color:#4a4960;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-tag{font-size:8px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap}
+.dash-tag.in{background:#f0eefb;color:#765dd1}
+.dash-tag.out{background:#eef7f0;color:#3c8a57}

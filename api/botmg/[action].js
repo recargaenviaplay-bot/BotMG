@@ -479,6 +479,11 @@ export default async function handler(req, res) {
       return res.status(200).json(data)
     }
 
+    if (action === 'stats' && req.method === 'GET') {
+      const data = await rpc('botmg_admin_stats', { p_code: ACCESS_CODE })
+      return res.status(200).json(data)
+    }
+
     if (action === 'groups' && req.method === 'GET') {
       if (!BASE_URL || !WAHA_API_KEY) {
         return res.status(503).json({ error: 'Conecte o WhatsApp BOTMG para carregar os grupos.' })

@@ -427,7 +427,7 @@ function App() {
   const deleteCommand=(id:number|string)=>{const item=commands.find(c=>c.id===id);if(!item)return;setDeleteConfirmation({name:item.title||item.cmd,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextCommands=commands.filter(c=>c.id!==id);try{await persistBotData({commands:nextCommands,settings:{mode:'automatic',...automationSettings,reply_unknown:false}});setCommands(nextCommands);notify('Comando excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o comando do banco.')}}})}
 
   const page = () => {
-    if(active==='Visão geral') return <Dashboard setActive={setActive}/>
+    if(active==='Visão geral') return <Dashboard setActive={setActive} commands={commands} serverFlows={serverFlows} connected={connected} accessCode={waAccessCode}/>
     if(active==='Fluxos') return <section className="page-content"><div className="commands-toolbar"><span className="muted">{serverFlows.length} fluxos</span><button className="btn primary" onClick={()=>{try{localStorage.removeItem('botmg-open-flow')}catch{};setActive('Typebot')}}><Plus size={16}/> Criar fluxo</button></div>{serverFlows.length===0?<div className="empty-state panel"><div className="empty-icon"><ListChecks size={26}/></div><h3>Nenhum fluxo cadastrado</h3><p>Os fluxos criados no Typebot aparecerão aqui.</p></div>:<div className="command-list">{serverFlows.map(f=><article className="command-item panel" key={f.id}><div style={{flex:1,minWidth:0}}><b>{f.name}</b><p className="muted">{f.status==='active'?'Publicado':'Rascunho'}</p></div><button className="btn outline small" onClick={()=>{try{localStorage.setItem('botmg-open-flow',f.id)}catch{};setActive('Typebot')}}>Editar</button></article>)}</div>}</section>
     if(active==='Typebot') return <TypebotBuilder notify={notify} templates={messageTemplates} accessCode={waAccessCode} serverFlows={serverFlows} automationSettings={automationSettings} onAutomationSettingsChange={setAutomationSettings}/>
     if(active==='Comandos') return <section className="page-content commands-page"><div className="commands-toolbar"><div className="searchbox"><Search size={16}/><input placeholder="Buscar comando..." value={search} onChange={e=>setSearch(e.target.value)}/></div><span className="muted">{commands.length} comandos</span><button className="btn primary" onClick={()=>{resetCommandForm();setModal(true)}}><Plus size={16}/> Novo comando</button></div>{commands.filter(c=>(c.cmd+c.title+c.desc).toLowerCase().includes(search.toLowerCase())).length===0?<div className="empty-state panel"><div className="empty-icon"><Command size={25}/></div><h3>Nenhum comando encontrado</h3><p>Crie um comando com nome, gatilho e resposta automática.</p></div>:<div className="command-list">{commands.filter(c=>(c.cmd+c.title+c.desc).toLowerCase().includes(search.toLowerCase())).map(c=><article className="command-item panel" key={c.id}><div className="command-item-main"><div className="command-item-name"><b>{c.title}</b><code>{c.cmd}</code></div><div className="command-item-meta"><span>{c.trigger}</span><span>Resposta: {c.responseTime||'Imediato'}</span></div>{(c.targetGroups||[]).length>0&&<small className="command-saved-groups">Grupo(s) autorizado(s): {(c.targetGroups||[]).map(id=>whatsappGroups.find(g=>g.id===id)?.name||id).join(', ')}</small>}</div><button className={'switch '+(c.status?'on':'')} onClick={()=>toggleCommand(c.id)} aria-label="Alternar comando"><i/></button><button className="command-edit-btn" onClick={()=>editCommand(c)}><Pencil size={13}/> Editar</button><button className="command-delete-btn" title="Apagar comando" aria-label="Apagar comando" onClick={()=>deleteCommand(c.id)}><Trash2 size={15}/></button></article>)}</div>}</section>
@@ -853,8 +853,65 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   </div></div>}
  </section>
 }
-function Dashboard({setActive}:{setActive:(s:Section)=>void}) {
- return <section className="page-content dashboard"><div className="metrics-grid"><Metric icon={MessageCircle} label="Conversas recebidas" value="—" note="Aguardando conexão" tone="neutral"/><Metric icon={Workflow} label="Automações ativas" value="0" note="Nenhum fluxo publicado" tone="neutral"/><Metric icon={Users} label="Contatos" value="0" note="Nenhum contato cadastrado" tone="neutral"/><Metric icon={Activity} label="Taxa de resposta" value="—" note="Sem dados disponíveis" tone="neutral"/></div><div className="dashboard-columns"><div className="panel activity-panel"><div className="panel-heading"><div><h3>Atividade da operação</h3><p>Os indicadores serão atualizados quando o canal estiver conectado.</p></div></div><div className="chart-empty"><div className="chart-empty-copy"><BarChart3 size={17}/> Ainda não há atividade registrada.</div></div></div><div className="panel quick-panel"><div className="panel-heading"><div><h3>Acesso rápido</h3><p>Atalhos para as principais funções.</p></div></div><div className="quick-list"><Quick icon={Workflow} title="Typebot" desc="Abrir o construtor de fluxos." action={()=>setActive('Typebot')}/><Quick icon={MessageCircle} title="WhatsApp" desc="Verificar a conexão do canal." action={()=>setActive('WhatsApp')}/><Quick icon={Command} title="Comandos" desc="Gerenciar respostas automáticas." action={()=>setActive('Comandos')}/></div></div></div></section>
+type DashboardStats = {conversations:number;contacts:number;incoming_total:number;incoming_today:number;automatic_total:number;daily:{day:string;incoming:number;automatic:number}[];recent:{chat_id:string|null;direction:string;body:string;created_at:string;is_automatic:boolean}[]}
+function Dashboard({setActive,commands,serverFlows,connected,accessCode}:{setActive:(s:Section)=>void;commands:BotCommand[];serverFlows:{id:string;status:string}[];connected:boolean;accessCode:string}) {
+ const [stats,setStats]=useState<DashboardStats|null>(null)
+ const [statsError,setStatsError]=useState('')
+ useEffect(()=>{
+  let alive=true
+  const load=()=>{
+   if(!accessCode)return
+   fetch('/api/botmg/stats',{cache:'no-store',headers:{'X-BOTMG-Access':accessCode}})
+    .then(async response=>{const data=await response.json() as DashboardStats&{error?:string};if(!response.ok)throw new Error(data.error||'Não foi possível carregar os indicadores.');if(alive){setStats(data);setStatsError('')}})
+    .catch(error=>{if(alive)setStatsError(error instanceof Error?error.message:'Não foi possível carregar os indicadores.')})
+  }
+  load()
+  const timer=window.setInterval(load,30000)
+  return()=>{alive=false;window.clearInterval(timer)}
+ },[accessCode])
+
+ const activeCommands=commands.filter(command=>command.status).length
+ const publishedFlows=serverFlows.filter(flow=>flow.status==='active').length
+ const automations=activeCommands+publishedFlows
+ const responseRate=stats&&stats.incoming_total>0?Math.min(100,Math.round(stats.automatic_total*100/stats.incoming_total))+'%':'—'
+ const daily=stats?.daily??[]
+ const maxDaily=Math.max(1,...daily.map(day=>Math.max(day.incoming,day.automatic)))
+ const dayLabel=(day:string)=>new Date(day+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')
+ const hasActivity=(stats?.recent.length??0)>0
+
+ return <section className="page-content dashboard">
+  <div className="metrics-grid">
+   <Metric icon={MessageCircle} label="Conversas recebidas" value={stats?String(stats.conversations):'—'} note={stats?`${stats.incoming_today} mensagens hoje`:(statsError||'Carregando...')} tone="neutral"/>
+   <Metric icon={Workflow} label="Automações ativas" value={String(automations)} note={`${activeCommands} comandos · ${publishedFlows} fluxos publicados`} tone="neutral"/>
+   <Metric icon={Users} label="Contatos" value={stats?String(stats.contacts):'—'} note={stats?'Contatos já atendidos':'Carregando...'} tone="neutral"/>
+   <Metric icon={Activity} label="Taxa de resposta" value={responseRate} note="Respostas automáticas sobre mensagens recebidas" tone="neutral"/>
+  </div>
+  <div className="dashboard-columns">
+   <div className="panel activity-panel">
+    <div className="panel-heading"><div><h3>Atividade da operação</h3><p>{connected?'Mensagens dos últimos 7 dias.':'WhatsApp desconectado: as respostas automáticas estão paradas.'}</p></div></div>
+    {stats&&hasActivity?<>
+     <div className="dash-bars">
+      {daily.map(day=><div className="dash-bar-col" key={day.day} title={`${day.incoming} recebidas · ${day.automatic} automáticas`}>
+       <div className="dash-bar-pair">
+        <i className="dash-bar in" style={{height:`${Math.round(day.incoming*100/maxDaily)}%`}}/>
+        <i className="dash-bar out" style={{height:`${Math.round(day.automatic*100/maxDaily)}%`}}/>
+       </div>
+       <span>{dayLabel(day.day)}</span>
+      </div>)}
+     </div>
+     <div className="dash-legend"><span><i className="dash-bar in"/> Recebidas</span><span><i className="dash-bar out"/> Respondidas automaticamente</span></div>
+     <div className="dash-recent">
+      <b>Últimas mensagens</b>
+      {stats.recent.map((item,index)=><div className="dash-recent-item" key={index}>
+       <span className={item.direction==='incoming'?'dash-tag in':'dash-tag out'}>{item.direction==='incoming'?'Recebida':(item.is_automatic?'Automática':'Enviada')}</span>
+       <div><small>{item.chat_id||'Sem contato'} · {new Date(item.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small><p>{item.body||'(mídia ou sem texto)'}</p></div>
+      </div>)}
+     </div>
+    </>:<div className="chart-empty"><div className="chart-empty-copy"><BarChart3 size={17}/> {statsError||(stats?'Ainda não há atividade registrada.':'Carregando atividade...')}</div></div>}
+   </div>
+   <div className="panel quick-panel"><div className="panel-heading"><div><h3>Acesso rápido</h3><p>Atalhos para as principais funções.</p></div></div><div className="quick-list"><Quick icon={Workflow} title="Fluxos" desc="Ver e editar os fluxos." action={()=>setActive('Fluxos')}/><Quick icon={MessageCircle} title="WhatsApp" desc="Verificar a conexão do canal." action={()=>setActive('WhatsApp')}/><Quick icon={Command} title="Comandos" desc="Gerenciar respostas automáticas." action={()=>setActive('Comandos')}/></div></div>
+  </div>
+ </section>
 }
 function Metric({icon:Icon,label,value,note,tone}:{icon:typeof Activity;label:string;value:string;note:string;tone:string}){return <div className="metric-card"><div className={'metric-icon '+tone}><Icon size={18}/></div><span>{label}</span><strong>{value}</strong><small>{note}</small></div>}
 function Quick({icon:Icon,title,desc,action}:{icon:typeof Activity;title:string;desc:string;action:()=>void}){return <button className="quick-item" onClick={action}><div className="quick-icon"><Icon size={17}/></div><div><b>{title}</b><small>{desc}</small></div><ChevronRight size={17}/></button>}
