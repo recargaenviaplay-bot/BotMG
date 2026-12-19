@@ -492,11 +492,24 @@ async function requestSupabaseToken(body:Record<string,string>, grant:'password'
   }
   return {access_token:data.access_token, refresh_token:data.refresh_token, expires_at: Math.floor(Date.now()/1000) + Number(data.expires_in || 3600)}
 }
+// Link de recuperação de senha do Supabase: chega com os tokens no #hash da URL.
+function readRecoverySession():StoredSession|null {
+  try {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const access = params.get('access_token')
+    const refresh = params.get('refresh_token')
+    if (params.get('type') !== 'recovery' || !access || !refresh) return null
+    return {access_token: access, refresh_token: refresh, expires_at: Math.floor(Date.now()/1000) + Number(params.get('expires_in') || 3600)}
+  } catch { return null }
+}
 function LoginScreen({onLogin}:{onLogin:(session:StoredSession)=>void}) {
   const [email,setEmail] = useState('')
   const [password,setPassword] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
+  const [recovery,setRecovery] = useState<StoredSession|null>(() => readRecoverySession())
+  const [newPassword,setNewPassword] = useState('')
+  const [confirmPassword,setConfirmPassword] = useState('')
   const submit = async (event:React.FormEvent) => {
     event.preventDefault()
     setBusy(true); setError('')
@@ -510,6 +523,37 @@ function LoginScreen({onLogin}:{onLogin:(session:StoredSession)=>void}) {
       setBusy(false)
     }
   }
+  const saveNewPassword = async (event:React.FormEvent) => {
+    event.preventDefault()
+    if (!recovery) return
+    if (newPassword.length < 8) { setError('A senha precisa ter pelo menos 8 caracteres.'); return }
+    if (newPassword !== confirmPassword) { setError('As duas senhas não são iguais.'); return }
+    setBusy(true); setError('')
+    try {
+      const response = await fetch(`${BOTMG_SUPABASE_URL}/auth/v1/user`, {
+        method:'PUT',
+        headers:{'Content-Type':'application/json', apikey: BOTMG_SUPABASE_ANON_KEY, Authorization:`Bearer ${recovery.access_token}`},
+        body: JSON.stringify({password:newPassword}),
+      })
+      const data = await response.json().catch(() => ({})) as {error_description?:string;msg?:string;message?:string}
+      if (!response.ok) throw new Error(data.error_description || data.msg || data.message || 'Não foi possível salvar a nova senha. Peça um novo link de recuperação.')
+      writeStoredSession(recovery)
+      window.history.replaceState(null, '', window.location.pathname)
+      onLogin(recovery)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar a nova senha.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (recovery) return <div className="login-screen"><form className="login-card panel" onSubmit={saveNewPassword}>
+    <div className="login-brand"><Bot size={22}/> <b>BOTMG</b></div>
+    <h2>Definir nova senha</h2>
+    <label className="field-label">Nova senha<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} required minLength={8}/></label>
+    <label className="field-label">Repita a senha<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} required minLength={8}/></label>
+    {error&&<p className="login-error">{error}</p>}
+    <button className="btn primary" type="submit" disabled={busy}>{busy?'Salvando...':'Salvar senha e entrar'}</button>
+  </form></div>
   return <div className="login-screen"><form className="login-card panel" onSubmit={submit}>
     <div className="login-brand"><Bot size={22}/> <b>BOTMG</b></div>
     <h2>Entrar no painel</h2>
