@@ -472,6 +472,8 @@ function PanelSelect({value,onChange,options}:{value:string;onChange:(value:stri
 }
 const blockTypes:BlockType[]=['Mensagem','Mensagem pronta','Modelo de mensagem','Botões','Menu / Lista','Imagem','Vídeo','Áudio','Arquivo','Link','Copiar texto','Espera']
 const blockIcons:Record<BlockType,string>={'Mensagem':'💬','Mensagem pronta':'⚡','Modelo de mensagem':'🖼️','Botões':'▤','Menu / Lista':'☷','Imagem':'▧','Vídeo':'▷','Áudio':'♫','Arquivo':'▤','Link':'↗','Copiar texto':'▣','Espera':'◷'}
+const TRIAL_PRESET:Partial<FlowBlock>={title:'Teste grátis',body:'Clique no link abaixo para gerar seu teste grátis.'}
+const pickerItems:{key:string;type:BlockType;label:string;icon:string;preset?:Partial<FlowBlock>}[]=(()=>{const base=(t:BlockType)=>({key:t,type:t,label:t==='Modelo de mensagem'?'Template':t==='Botões'?'Botões rápidos':t,icon:blockIcons[t]});return blockTypes.flatMap(t=>t==='Link'?[base(t),{key:'Teste grátis',type:'Link' as BlockType,label:'Teste grátis',icon:'🎁',preset:TRIAL_PRESET}]:[base(t)])})()
 function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSettings,onAutomationSettingsChange}:{notify:(s:string)=>void;templates:MessageTemplate[];accessCode:string;serverFlows:{id:string;name:string;flow_data:{blocks?:FlowBlock[];connections?:{from:number;to:number}[];triggers?:string[]};status:string}[];automationSettings:AutomationSettings;onAutomationSettingsChange:(settings:AutomationSettings)=>void}) {
  const defaultBlocks:FlowBlock[]=[
   {id:1,type:'Mensagem',x:160,y:100,title:'Boas-vindas',body:'Olá! Que bom ter você por aqui. Como podemos ajudar?',isStart:true},
@@ -555,20 +557,20 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   update({options:opts})
  }
  const normalizeFlowBlocks=(items:FlowBlock[])=>items.map(block=>{const options=Array.isArray(block.options)?block.options.map(option=>({...option,targetBlockId:option.targetBlockId==null?undefined:Number(option.targetBlockId)})):block.options;const legacyTest=['Teste automático','Teste GOAT','Teste P2Cine','Teste NIX'].includes(String(block.type));const baseType=legacyTest?'Mensagem':block.type;return {...block,options,type:baseType==='Botões'&&Array.isArray(options)&&options.length>3?'Menu / Lista':baseType}})
- const makeBlock=(type:BlockType,x:number,y:number,id=Date.now()+Math.floor(Math.random()*1000)):FlowBlock=>{
+ const makeBlock=(type:BlockType,x:number,y:number,id=Date.now()+Math.floor(Math.random()*1000),preset?:Partial<FlowBlock>):FlowBlock=>{
   const body=type==='Menu / Lista'?'Consultar planos\nFalar com suporte':type==='Botões'?'Sim\nNão':type==='Espera'?' ':type==='Modelo de mensagem'?'Selecione um modelo salvo.':type==='Copiar texto'?'':'Digite o conteúdo desta etapa.'
   const labels=body.split('\n').filter(Boolean)
   const options=type==='Menu / Lista'||type==='Botões'?labels.map((label,i)=>({id:'opt-'+i,label,action:'block' as FlowAction})):undefined
-  return {id,type,x,y,title:type==='Espera'?'':type,body:type==='Espera'||type==='Copiar texto'?'':body,options,...(type==='Espera'?{waitSeconds:5}:{}),...(type==='Copiar texto'?{title:'Copiar texto',copyDescription:'',copyCode:'',copyButtonText:'Copiar chave Pix'}:{})}
+  return {id,type,x,y,title:type==='Espera'?'':type,body:type==='Espera'||type==='Copiar texto'?'':body,options,...(type==='Espera'?{waitSeconds:5}:{}),...(type==='Copiar texto'?{title:'Copiar texto',copyDescription:'',copyCode:'',copyButtonText:'Copiar chave Pix'}:{}),...(preset||{})}
  }
- const addBlock=(type:BlockType,x?:number,y?:number)=>{
+ const addBlock=(type:BlockType,x?:number,y?:number,preset?:Partial<FlowBlock>)=>{
   const el=canvasRef.current;const scale=zoom/100
   const px=x??(el?(el.scrollLeft+el.clientWidth/2)/scale-110:220)
   const py=y??(el?(el.scrollTop+el.clientHeight/2)/scale-80:220)
-  const block=makeBlock(type,Math.max(20,px),Math.max(20,py))
+  const block=makeBlock(type,Math.max(20,px),Math.max(20,py),undefined,preset)
   setBlocks(v=>[...v,block]);setSelected(block.id);setBlockPicker(null);markChanged()
  }
- const addBlockFrom=(sourceId:number,type:BlockType,optionIndex?:number)=>{
+ const addBlockFrom=(sourceId:number,type:BlockType,optionIndex?:number,preset?:Partial<FlowBlock>)=>{
   const source=blocks.find(b=>b.id===sourceId);if(!source)return
   const id=Date.now()+Math.floor(Math.random()*1000)
   const existingOption=optionIndex!==undefined?optionsOf(source)[optionIndex]:undefined
@@ -576,7 +578,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
   const target=previousTarget!==undefined?blocks.find(b=>b.id===previousTarget):undefined
   const x=target?Math.max(source.x+240,Math.round((source.x+210+target.x)/2-105)):source.x+360
   const y=target?Math.max(20,Math.round((source.y+target.y)/2)):source.y+(optionIndex===undefined?190:105+optionIndex*155)
-  const block=makeBlock(type,x,y,id)
+  const block=makeBlock(type,x,y,id,preset)
   setBlocks(v=>[...v,block])
   if(optionIndex!==undefined){
    const opts=optionsOf(source).map((o,i)=>i===optionIndex?{...o,action:'block' as FlowAction,targetBlockId:id}:o)
@@ -590,7 +592,7 @@ function TypebotBuilder({notify,templates,accessCode,serverFlows,automationSetti
  }
  const insertBlockOnConnection=(from:number,to:number,type:BlockType)=>{const source=blocks.find(b=>b.id===from),target=blocks.find(b=>b.id===to);if(!source||!target)return;const id=Date.now()+Math.floor(Math.random()*1000);const block=makeBlock(type,Math.max(20,Math.round((source.x+(source.isStart?224:210)+target.x)/2-105)),Math.max(20,Math.round((source.y+target.y)/2)),id);setBlocks(v=>[...v,block]);setConnections(v=>[...v.filter(c=>!(c.from===from&&c.to===to)),{from,to:id},{from:id,to}]);setSelected(id);setConnectionInsert(null);markChanged();notify('Novo bloco inserido entre as duas etapas.')}
  const setAsStart=(id:number)=>{setBlocks(v=>v.map(b=>({...b,isStart:b.id===id})));setSelected(id);markChanged();notify('Bloco definido como início do fluxo.')}
- const renderBlockPicker=(sourceId?:number,optionIndex?:number)=><div className="block-picker-menu"><div className="block-picker-title">Adicionar bloco ou comando</div><div className="block-picker-grid">{blockTypes.map(type=><button key={type} onClick={e=>{e.stopPropagation();if(sourceId===undefined)addBlock(type);else addBlockFrom(sourceId,type,optionIndex)}}><span>{blockIcons[type]}</span>{type==='Modelo de mensagem'?'Template':type==='Botões'?'Botões rápidos':type}</button>)}</div></div>
+ const renderBlockPicker=(sourceId?:number,optionIndex?:number)=><div className="block-picker-menu"><div className="block-picker-title">Adicionar bloco ou comando</div><div className="block-picker-grid">{pickerItems.map(item=><button key={item.key} onClick={e=>{e.stopPropagation();if(sourceId===undefined)addBlock(item.type,undefined,undefined,item.preset);else addBlockFrom(sourceId,item.type,optionIndex,item.preset)}}><span>{item.icon}</span>{item.label}</button>)}</div></div>
  const applyReady=(templateId:string)=>{const t=templates.find(item=>item.id===templateId&&item.category===READY_CATEGORY);if(t&&current)update({templateId,body:t.caption,title:t.name})}
  const applyTemplate=(templateId:string)=>{const t=templates.find(item=>item.id===templateId);if(t&&current)update({templateId,body:t.caption||t.name,title:t.name})}
  const persistFlowMutation=async(nextBlocks:FlowBlock[],nextConnections:{from:number;to:number}[])=>{
