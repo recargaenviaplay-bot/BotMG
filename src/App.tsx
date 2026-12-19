@@ -23,11 +23,6 @@ const nav: {name: Section; icon: typeof LayoutDashboard}[] = [
   {name:'WhatsApp',icon:MessageCircle},
   {name:'Configurações',icon:Settings},
 ]
-const initialCommands: BotCommand[] = [
-  {id:1,cmd:'/inicio',title:'Boas-vindas',desc:'Apresenta o menu principal e as opções de atendimento.',status:true,trigger:'Mensagem recebida',responseTime:'3 segundos'},
-  {id:2,cmd:'/planos',title:'Consultar planos',desc:'Envia a lista de planos e valores disponíveis.',status:true,trigger:'Palavra-chave',responseTime:'3 segundos'},
-  {id:3,cmd:'/suporte',title:'Atendimento humano',desc:'Encaminha a conversa para um atendente.',status:false,trigger:'Comando',responseTime:'3 segundos'},
-]
 type MessageTemplate = {id:string;name:string;caption:string;image:string;category:string}
 type AutomationSettings = {automation_enabled:boolean;flows_enabled:boolean;commands_enabled:boolean;response_delay_seconds:number;allow_private:boolean;allow_groups:boolean;reply_saved:boolean;reply_unsaved:boolean;blocked_numbers:string[]}
 const DEFAULT_AUTOMATION_SETTINGS:AutomationSettings = {automation_enabled:true,flows_enabled:true,commands_enabled:true,response_delay_seconds:3,allow_private:true,allow_groups:false,reply_saved:true,reply_unsaved:true,blocked_numbers:[]}
@@ -63,7 +58,8 @@ function App() {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('botmg-theme', theme)
   }, [theme])
-  const [commands,setCommands] = useState<BotCommand[]>(()=>{try{const saved=localStorage.getItem('botmg-commands');return saved?JSON.parse(saved) as BotCommand[]:initialCommands}catch{return initialCommands}})
+  // Nunca mostrar comandos de exemplo: a lista vem só do banco (ou do cache local da última carga).
+  const [commands,setCommands] = useState<BotCommand[]>(()=>{try{const saved=localStorage.getItem('botmg-commands');return saved?JSON.parse(saved) as BotCommand[]:[]}catch{return []}})
   useEffect(()=>{localStorage.setItem('botmg-commands',JSON.stringify(commands))},[commands])
   const [editingCommandId,setEditingCommandId] = useState<number|string|null>(null)
   const [messageTemplates,setMessageTemplates] = useState<MessageTemplate[]>(()=>{try{return JSON.parse(localStorage.getItem('botmg-message-templates')||'[]') as MessageTemplate[]}catch{return []}})
