@@ -1,0 +1,19 @@
+services:
+  botmg-telegram:
+    build: .
+    container_name: botmg-telegram
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3006:3006"
+    environment:
+      PORT: "3006"
+      HOST: "0.0.0.0"
+      TRANSPORT_TOKEN: "${BOTMG_TELEGRAM_TRANSPORT_TOKEN}"
+      TG_API_ID: "${BOTMG_TELEGRAM_API_ID}"
+      TG_API_HASH: "${BOTMG_TELEGRAM_API_HASH}"
+      SESSION_FILE: "/data/session.txt"
+    volumes:
+      - botmg-telegram-data:/data
+    mem_limit: 256m
+volumes:
+  botmg-telegram-data:
