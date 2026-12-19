@@ -527,6 +527,19 @@ export default async function handler(req, res) {
       return res.status(200).json({ groups: normalized })
     }
 
+    if (action === 'flow-delete' && req.method === 'POST') {
+      const payload = req.body || {}
+      const data = await rpc('botmg_admin_delete_flow', {
+        p_code: ACCESS_CODE,
+        p_flow_id: String(payload.id || ''),
+      })
+      const result = Array.isArray(data) ? data[0] : data
+      if (!result || result.ok !== true || result.deleted !== 1) {
+        return res.status(404).json({ ok: false, error: 'O fluxo não foi encontrado ou não pôde ser apagado.' })
+      }
+      return res.status(200).json({ ok: true })
+    }
+
     if (action === 'flow' && req.method === 'POST') {
       const payload = req.body || {}
       const data = await rpc('botmg_admin_save_flow', {
