@@ -132,7 +132,7 @@ function App() {
         const normalizedCommands=await Promise.all(loadedCommands.map(async command=>({...command,image:await normalizeWhatsAppImageData(command.image||'')})))
         if (!active) return
         setCommands(normalizedCommands)
-        setMessageTemplates(Array.isArray(data.templates)?data.templates:[])
+        setMessageTemplates(Array.isArray(data.templates)?await Promise.all(data.templates.map(async template=>({...template,image:await normalizeWhatsAppImageData(template.image||'')}))):[])
         setServerFlows(Array.isArray(data.flows)?data.flows:[])
         const loadedSettings={...DEFAULT_AUTOMATION_SETTINGS,...(data.settings||{}),blocked_numbers:Array.from(new Set((Array.isArray(data.settings?.blocked_numbers)?data.settings.blocked_numbers:[]).map(value=>String(value).replace(/\D/g,'')).filter(value=>value.length>=8&&value.length<=15)))}
         automationSettingsRef.current=loadedSettings
@@ -194,7 +194,7 @@ function App() {
           const merged=nextCommands.map(command=>({...command,image:command.image||cachedImages.get(String(command.id))||''}))
           return JSON.stringify(current)===JSON.stringify(merged)?current:merged
         })
-        const nextTemplates=Array.isArray(data.templates)?data.templates:[]
+        const nextTemplates=Array.isArray(data.templates)?await Promise.all(data.templates.map(async template=>({...template,image:await normalizeWhatsAppImageData(template.image||'')}))):[]
         if (canApplyServerData) setMessageTemplates(current=>{
           const cachedImages=new Map(current.map(template=>[String(template.id),template.image||'']))
           const merged=nextTemplates.map(template=>({...template,image:template.image||cachedImages.get(String(template.id))||''}))
@@ -383,7 +383,7 @@ function App() {
   }
   const toggleCommand=(id:number|string)=>setCommands(v=>v.map(c=>c.id===id?{...c,status:!c.status}:c))
   const saveReadyMessage=()=>{if(!readyName.trim()||!readyText.trim()){notify('Informe um nome e o texto da mensagem.');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:readyName.trim(),caption:readyText,image:'',category:READY_CATEGORY}]);setReadyName('');setReadyText('');setReadyModal(false);notify('Mensagem pronta salva!')}
-  const saveMessageTemplate=()=>{if(!templateName.trim()||(!templateCaption.trim()&&!templateImage)){notify('Informe um nome e uma legenda ou imagem.');return}if(editingTemplateId){setMessageTemplates(v=>v.map(t=>t.id===editingTemplateId?{...t,name:templateName.trim(),caption:templateCaption,image:templateImage}:t));setEditingTemplateId(null);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo atualizado!');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:templateName.trim(),caption:templateCaption,image:templateImage,category:''}]);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo salvo na biblioteca!')}
+  const saveMessageTemplate=async()=>{if(!templateName.trim()||(!templateCaption.trim()&&!templateImage)){notify('Informe um nome e uma legenda ou imagem.');return}try{const compatibleImage=await normalizeWhatsAppImageData(templateImage);if(editingTemplateId){setMessageTemplates(v=>v.map(t=>t.id===editingTemplateId?{...t,name:templateName.trim(),caption:templateCaption,image:compatibleImage}:t));setEditingTemplateId(null);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo atualizado!');return}setMessageTemplates(v=>[...v,{id:crypto.randomUUID(),name:templateName.trim(),caption:templateCaption,image:compatibleImage,category:''}]);setTemplateName('');setTemplateCaption('');setTemplateImage('');setTemplateImageName('');setTemplateModal(false);notify('Modelo salvo na biblioteca!')}catch(error){notify(error instanceof Error?error.message:'Não foi possível preparar a imagem do modelo.')}}
   const removeMessageTemplate=(id:string)=>{const item=messageTemplates.find(t=>t.id===id);if(!item)return;setDeleteConfirmation({name:item.name,onConfirm:async()=>{if(!backendReady||!waAccessCode){notify('Aguarde a conexão com o banco BOTMG antes de excluir.');return}const nextTemplates=messageTemplates.filter(t=>t.id!==id);try{await persistBotData({templates:nextTemplates});setMessageTemplates(nextTemplates);notify('Modelo excluído do BOTMG e do Supabase.')}catch(error){notify(error instanceof Error?error.message:'Não foi possível excluir o modelo do banco.')}}})}
   const processCommandImage=async(file:File)=>{
     setCommandImage(file)
