@@ -788,3 +788,13 @@
 .dash-tag{font-size:8px;font-weight:700;padding:3px 7px;border-radius:999px;white-space:nowrap}
 .dash-tag.in{background:#f0eefb;color:#765dd1}
 .dash-tag.out{background:#eef7f0;color:#3c8a57}
+
+/* Login do painel */
+.login-screen{min-height:100vh;display:grid;place-items:center;padding:16px;background:#12121a}
+.login-card{width:100%;max-width:340px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.login-brand{display:flex;align-items:center;gap:8px;color:#a48cf0;font-size:14px}
+.login-card h2{font:800 16px Manrope;color:#eeeaf8;margin:4px 0 2px}
+.login-card .field-label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:#a9a7bd}
+.login-card input{background:#171725;border:1px solid #3b394f;border-radius:8px;color:#eeeaf8;padding:9px 10px;font-size:13px}
+.login-card .btn{margin-top:4px;justify-content:center}
+.login-error{color:#ff8a8a;font-size:11px;margin:0}

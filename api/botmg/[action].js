@@ -7,6 +7,26 @@ const SUPABASE_URL = (process.env.VITE_BOTMG_SUPABASE_URL || '').replace(new Reg
 const SUPABASE_ANON_KEY = process.env.VITE_BOTMG_SUPABASE_ANON_KEY || ''
 const ALLOWED_ORIGIN = 'https://botmg.vercel.app'
 
+// Admin do painel: login do Supabase (e-mail confirmado e igual ao ADMIN_EMAIL).
+// O código antigo continua aceito como alternativa.
+const ADMIN_EMAIL = String(process.env.BOTMG_ADMIN_EMAIL || 'gestoronetho@gmail.com').toLowerCase()
+async function isAdminRequest(req) {
+  const header = String(req.headers['x-botmg-access'] || '')
+  if (!header) return false
+  if (sameSecret(header, ACCESS_CODE)) return true
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${header}` },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!response.ok) return false
+    const user = await response.json().catch(() => null)
+    return String(user?.email || '').toLowerCase() === ADMIN_EMAIL && Boolean(user?.email_confirmed_at)
+  } catch {
+    return false
+  }
+}
+
 function sameSecret(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
   let diff = 0
@@ -465,8 +485,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ accepted: true, replied: false, duplicate: Boolean(result?.duplicate), ignored: Boolean(result?.ignored) })
     }
 
-    if (!sameSecret(req.headers['x-botmg-access'], ACCESS_CODE)) {
-      return res.status(401).json({ error: 'Código de acesso inválido.' })
+    if (!(await isAdminRequest(req))) {
+      return res.status(401).json({ error: 'Sessão inválida. Faça login novamente.' })
     }
 
     if (action === 'snapshot' && req.method === 'GET') {
