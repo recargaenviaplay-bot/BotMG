@@ -507,7 +507,7 @@ function LoginScreen({onLogin}:{onLogin:(session:StoredSession)=>void}) {
   const [password,setPassword] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  const [recovery,setRecovery] = useState<StoredSession|null>(() => readRecoverySession())
+  const [recovery] = useState<StoredSession|null>(() => readRecoverySession())
   const [newPassword,setNewPassword] = useState('')
   const [confirmPassword,setConfirmPassword] = useState('')
   const submit = async (event:React.FormEvent) => {
