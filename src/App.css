@@ -807,3 +807,17 @@
 .commands-page .command-item{min-width:0}
 .commands-page .command-item-main{min-width:0;overflow:hidden}
 .commands-page .command-item-name{min-width:0}
+
+/* Ações compactas por ícones nas listas de Fluxos, Comandos e Mensagens prontas */
+.commands-page .command-item>.switch{flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:18px!important;border-radius:999px!important;padding:0!important;background:#dc3545!important;box-shadow:inset 0 1px 2px #0002!important;position:relative!important}
+.commands-page .command-item>.switch i{position:absolute!important;top:2px!important;left:2px!important;width:14px!important;height:14px!important;transform:none!important;background:#fff!important}
+.commands-page .command-item>.switch.on{background:#18b66a!important}
+.commands-page .command-item>.switch.on i{transform:translateX(12px)!important}
+.commands-page .command-item>.command-edit-btn,.commands-page .command-item>.command-delete-btn{width:30px!important;min-width:30px!important;height:30px!important;flex:0 0 30px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:0!important;border-radius:8px!important}
+.commands-page .command-item>.command-edit-btn{color:var(--text)!important}
+.commands-page .command-item>.command-edit-btn:hover{color:var(--primary)!important;border-color:var(--primary)!important}
+.commands-page .command-item>.command-delete-btn{color:#e05260!important;border-color:rgba(224,82,96,.35)!important}
+.commands-page .command-item>.command-delete-btn:hover{background:rgba(224,82,96,.12)!important;border-color:#e05260!important}
+.commands-page .command-item>.command-edit-btn svg,.commands-page .command-item>.command-delete-btn svg{width:15px!important;height:15px!important;display:block!important}
+.commands-page .command-item{gap:8px!important}
+@media(max-width:600px){.commands-page .command-item{gap:6px!important}.commands-page .command-item>.command-edit-btn,.commands-page .command-item>.command-delete-btn{width:28px!important;min-width:28px!important;height:28px!important;flex-basis:28px!important}}
